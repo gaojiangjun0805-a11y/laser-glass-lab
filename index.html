@@ -95,6 +95,8 @@ input[type="range"]::-moz-range-thumb { width:11px; height:11px; border:1px soli
 .gallery-controls button,.gallery-controls select { min-height:33px; font-size:12px; }
 .gallery-controls span { color:var(--muted); font-size:12px; }
 .gallery-grid { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); align-items:start; gap:11px; }
+.gallery-grid[data-preview-mode="pair"] { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.gallery-grid[data-preview-mode="pair"][data-page-size="10"] { grid-template-columns:repeat(4,minmax(0,1fr)); }
 .gallery-card { display:block; width:100%; padding:0; overflow:hidden; text-align:left; border-radius:8px; }
 .gallery-card:not([data-ready]) .card-preview { opacity:.55; }
 .gallery-card .card-top { display:flex; justify-content:space-between; align-items:center; gap:7px; padding:8px 10px; }
@@ -102,6 +104,16 @@ input[type="range"]::-moz-range-thumb { width:11px; height:11px; border:1px soli
 .gallery-card .card-hint { color:var(--muted); font-size:11px; }
 .gallery-card .card-preview { display:block; position:relative; background:#0b1016; border-top:1px solid var(--border); }
 .gallery-card canvas { display:block; width:100%; aspect-ratio:4/3; }
+.card-pair,.single-pair { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+.card-pair { border-top:1px solid var(--border); background:#0b1016; }
+.card-pair .pair-image + .pair-image { border-left:1px solid var(--border); }
+.card-pair canvas,.single-pair canvas { display:block; width:100%; aspect-ratio:1; height:auto; }
+.pair-image { min-width:0; display:block; margin:0; }
+.pair-caption { display:block; padding:6px 9px; font-size:12px; color:var(--muted); background:var(--inset); border-top:1px solid var(--border); }
+.single-pair { gap:10px; padding:24px 0; }
+.single-pair .pair-image { overflow:hidden; border:1px solid var(--border); border-radius:6px; }
+.single-pair .pair-caption { padding:9px 11px; }
+.single-pair[aria-busy="true"] canvas { visibility:hidden; }
 .gallery-footer { min-height:29px; margin-top:10px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:4px 12px; }
 .gallery-footer p { font-size:12px; }
 .baseline { color:var(--muted); font-size:12px; margin:0 0 8px; line-height:1.5; }
@@ -125,6 +137,7 @@ details p { max-width:850px; margin:8px 0 0; }
   .scope { grid-row:span 2; }
   .bench-view { height:425px; }
   .gallery-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .gallery-grid[data-preview-mode="pair"],.gallery-grid[data-preview-mode="pair"][data-page-size="10"] { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
 @media(max-width:605px) {
   main { padding:23px 13px; } header { align-items:flex-start; margin-bottom:12px; padding-bottom:12px; }
@@ -134,6 +147,9 @@ details p { max-width:850px; margin:8px 0 0; }
   .bench-view { height:350px; }
   .scope { grid-row:auto; }
   .gallery-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
+  .gallery-grid[data-preview-mode="pair"],.gallery-grid[data-preview-mode="pair"][data-page-size="10"] { grid-template-columns:minmax(0,1fr); }
+  .single-pair { gap:6px; padding:10px 0; }
+  .single-pair .pair-caption { padding:6px 5px; font-size:11px; }
   .gallery-card .card-top { padding:6px 8px; }
   .controls fieldset + fieldset { min-width:0; }
   .side { grid-column:1; grid-template-columns:minmax(0,1fr); }
@@ -146,7 +162,7 @@ details p { max-width:850px; margin:8px 0 0; }
   <header>
     <div>
       <h1>三维光纹台架</h1>
-      <p>100 片玻璃 · 逐片比较接收屏光纹</p>
+      <p>100 片玻璃 · 玻璃正面与接收屏光纹一一对照</p>
     </div>
     <nav class="mode-nav" aria-label="查看方式">
       <button id="go-gallery" type="button" aria-pressed="true">100 片总览</button>
@@ -164,7 +180,8 @@ details p { max-width:850px; margin:8px 0 0; }
         <button type="button" data-size="10" aria-pressed="false">每页 10 套</button>
       </div>
       <div aria-label="预览画面">
-        <button type="button" data-preview="rig" aria-pressed="true">台架</button>
+        <button type="button" data-preview="pair" aria-pressed="true">玻璃＋光纹</button>
+        <button type="button" data-preview="rig" aria-pressed="false">台架</button>
         <button type="button" data-preview="wall" aria-pressed="false">只看光纹</button>
       </div>
       <div aria-label="组内装夹条件">
@@ -180,7 +197,7 @@ details p { max-width:850px; margin:8px 0 0; }
     </div>
     <div id="gallery-grid" class="gallery-grid"></div>
     <div class="gallery-footer">
-      <p class="subtle">点击任一片号进入单套台架，旋转或放大查看入光点。</p>
+      <p class="subtle">左图是统一背光下的虚拟玻璃正面，右图是该片投出的光纹。点击片号可放大。</p>
       <p class="subtle numeric" id="gallery-progress" role="status"></p>
     </div>
   </section>
@@ -231,11 +248,12 @@ details p { max-width:850px; margin:8px 0 0; }
       <div class="heading"><h2 id="bench-title">三维台架</h2><span class="subtle">单位 mm</span></div>
       <div class="bench-tools">
         <div aria-label="三维视角">
+          <button type="button" id="compare-view" aria-pressed="false">玻璃＋光纹</button>
           <button type="button" data-view="overview" aria-pressed="true">整机</button>
           <button type="button" data-view="entry" aria-pressed="false">看入光点</button>
           <button type="button" data-view="receiver" aria-pressed="false">看接收屏</button>
         </div>
-        <div aria-label="三维视图缩放">
+        <div id="bench-zoom" aria-label="三维视图缩放">
           <button type="button" data-zoom="1.25" aria-label="放大台架">＋</button>
           <button type="button" data-zoom="0.8" aria-label="缩小台架">−</button>
         </div>
@@ -244,6 +262,16 @@ details p { max-width:850px; margin:8px 0 0; }
         <canvas id="bench-canvas" role="img" aria-label="固定激光、可倾斜玻璃片盒、实算光线路径及接收屏"></canvas>
         <p class="bench-fallback" hidden></p>
       </div>
+      <div id="single-pair" class="single-pair" hidden>
+        <figure class="pair-image">
+          <canvas id="single-portrait" width="288" height="288" role="img" aria-label="同一片虚拟玻璃在统一背光下的正面"></canvas>
+          <figcaption class="pair-caption">玻璃正面 · 背光</figcaption>
+        </figure>
+        <figure class="pair-image">
+          <canvas id="single-projection" width="256" height="256" role="img" aria-label="同一片玻璃的接收屏光纹"></canvas>
+          <figcaption class="pair-caption">接收屏光纹 · 250 mm</figcaption>
+        </figure>
+      </div>
       <div class="bench-footer">
         <p class="subtle bench-instructions" id="bench-instructions">拖动转视角，滚轮或 ＋／− 缩放。小圆环标出入光点。</p>
         <p class="subtle bench-entry numeric" id="bench-entry">入光点 —</p>
@@ -251,7 +279,7 @@ details p { max-width:850px; margin:8px 0 0; }
     </section>
 
     <aside class="side" aria-label="接收屏、基准比较和入光位置">
-    <section class="panel scope" aria-labelledby="scope-title">
+    <section class="panel scope" id="scope-panel" aria-labelledby="scope-title">
       <div class="heading">
         <div><h2 id="scope-title">接收屏</h2><p class="subtle">250 × 250 mm · 中心是未偏移光轴</p></div>
         <button type="button" id="grid-toggle" class="small-btn" aria-pressed="true">网格</button>
@@ -301,6 +329,7 @@ details p { max-width:850px; margin:8px 0 0; }
     <summary>物理模型与适用范围</summary>
     <p>001–100 对应 100 套可复现的虚拟断裂几何，001–003 沿用玻璃 A、B、C。模型在约 3 mm 厚的平玻璃中设一层空气裂隙，裂隙的一面为平面，另一面带有毫米级起伏。入射采用高斯光束，直径按 1/e² 定义，角发散半角设为 1 mrad。平玻璃对照移除空气裂隙。</p>
     <p>程序逐条求光线与界面的交点，按斯涅尔定律求折射，按无偏振平均的菲涅耳系数分配反射和透射，并处理全反射。每条光线最多追踪 16 次界面。接收屏颜色用固定曝光显示落点照度。</p>
+    <p>玻璃正面和接收屏使用同一套裂隙几何。正面图沿相机视线反向追迹，通过玻璃取样统一的模拟背光，亮暗纹理呈现透射光在裂隙处的弯折。</p>
     <p>这是几何光学模型。样片几何未由实物测量，模拟省略衍射、干涉激光散斑、材料吸收与微观散射。总览每片追迹 24,000 条光线，单套使用更高采样量。实物光纹和装夹公差仍需测量。<a href="https://www.pbr-book.org/4ed/Reflection_Models/Specular_Reflection_and_Transmission" target="_blank" rel="noopener">折射与菲涅耳计算参考</a></p>
   </details>
 </main>
@@ -509,7 +538,7 @@ const Optics = (() => {
     };
   }
 
-  function trace(system, origin, direction, random, path = null) {
+  function trace(system, origin, direction, random, path = null, weight = null) {
     const { orientation, boundaries, indices, screenZ } = system;
     let p = orientation.local(origin);
     let d = orientation.local(direction);
@@ -528,7 +557,9 @@ const Optics = (() => {
       if (path) path.push(orientation.world(hit.point));
       const next = region + (goesAhead ? 1 : -1);
       const result = interact(d, hit.normal, indices[region], indices[next]);
-      if (!result.transmitted || random() < result.reflectance) {
+      const reflects = !result.transmitted || random() < result.reflectance;
+      if (weight) weight.value *= reflects ? result.reflectance : 1 - result.reflectance;
+      if (reflects) {
         d = result.reflected;
         if (region === 0) return { status: 'reflected' };
       } else {
@@ -648,6 +679,52 @@ const Optics = (() => {
     return pixels;
   }
 
+  function glassPortrait(plate, index, size) {
+    // Trace a normal viewing ray backwards through the same interfaces to a
+    // diffuse, patterned backlight. The pattern is outside the sample.
+    const optics = createSystem({ plate, index, tx: 0, ty: 0, distance: 12 });
+    const pixels = new Uint8ClampedArray(size * size * 4);
+    const viewSpan = 36;
+    const straight = [0, 0, 1];
+    const transmit = () => .999999;
+    const weight = { value: 1 };
+    const backing = (x, y) => {
+      const strip = Math.exp(-(((x * .77 - y * .63 + 5) / 8) ** 2));
+      const lines = (.5 + .5 * Math.cos((x * .82 + y * .57) * 1.88)) ** 10;
+      const fill = Math.exp(-(((x + y * .72 - 7) / 6) ** 2));
+      return .19 + .27 * strip + .10 * lines + .10 * fill;
+    };
+    const angularStrip = ([x,y]) => {
+      const side = Math.exp(-(((x - .12) / .065) ** 2 + ((y + .035) / .16) ** 2));
+      const top = Math.exp(-(((y - .14) / .048) ** 2 + ((x + .06) / .15) ** 2));
+      return .19 * side + .24 * top;
+    };
+    for (let row = 0; row < size; row++) {
+      const y = (.5 - (row + .5) / size) * viewSpan;
+      for (let col = 0; col < size; col++) {
+        const x = ((col + .5) / size - .5) * viewSpan;
+        const edge = Math.max(Math.abs(x),Math.abs(y));
+        const light = backing(x,y);
+        const offset = (row * size + col) * 4;
+        let luminance = .15 + .22 * light;
+        let tint = 0;
+        if (edge < HALF_APERTURE) {
+          weight.value = 1;
+          const ray = trace(optics,[x,y,SOURCE_Z],straight,transmit,null,weight);
+          const through = ray.status === 'hits' ? (backing(ray.x,ray.y)+angularStrip(ray.direction)) * weight.value : .024;
+          const rim = Math.exp(-(HALF_APERTURE-edge)*3.2) * (x-y < 0 ? .27 : .12);
+          luminance = .18 + .89 * through + rim;
+          tint = .05 + .14 * through;
+        }
+        pixels[offset] = 221*luminance;
+        pixels[offset+1] = 235*luminance + 115*tint;
+        pixels[offset+2] = 238*luminance + 127*tint;
+        pixels[offset+3] = 255;
+      }
+    }
+    return pixels;
+  }
+
   function overlap(a, b) {
     let integral = 0, aTotal = 0, bTotal = 0;
     for (let i = 0; i < a.length; i++) {
@@ -667,7 +744,7 @@ const Optics = (() => {
     return trace(system, [settings.dx, settings.dy, SOURCE_Z], [0, 0, 1], () => .9999);
   }
 
-  return { simulate, interact, sampleShape, centralRay, overlap };
+  return { simulate, interact, sampleShape, glassPortrait, centralRay, overlap };
 })();
 
 globalThis.Optics = Optics;
@@ -675,8 +752,11 @@ if (typeof WorkerGlobalScope !== 'undefined' && globalThis instanceof WorkerGlob
   onmessage = ({ data }) => {
     const result = Optics.simulate(data.settings, data.rays, data.size);
     const shape = data.shape ? Optics.sampleShape(data.settings.plate, data.mapSize, 18) : null;
-    postMessage({ ...result, shape },
-      shape ? [result.grid.buffer, shape.buffer] : [result.grid.buffer]);
+    const portrait = data.portraitSize ? Optics.glassPortrait(data.settings.plate,data.settings.index,data.portraitSize) : null;
+    const buffers = [result.grid.buffer];
+    if (shape) buffers.push(shape.buffer);
+    if (portrait) buffers.push(portrait.buffer);
+    postMessage({ ...result, shape, portrait },buffers);
   };
 }
 
@@ -1100,6 +1180,10 @@ function drawLight(context, result, reference = null) {
   context.putImageData(image,0,0);
 }
 
+function drawPortrait(canvas, pixels) {
+  canvas.getContext('2d').putImageData(new ImageData(pixels,canvas.width,canvas.height),0,0);
+}
+
 function createSolverWorker() {
   try {
     const source = document.getElementById('optics-source').textContent;
@@ -1117,8 +1201,10 @@ function createSolverWorker() {
 function createGallery(onSelect) {
   const total = 100;
   const previewSize = 176;
+  const portraitSize = 144;
   const samples = 24000;
   const cache = new Map();
+  const portraits = new Map();
   const grid = document.getElementById('gallery-grid');
   const selectGroup = document.getElementById('gallery-group');
   const progress = document.getElementById('gallery-progress');
@@ -1132,7 +1218,7 @@ function createGallery(onSelect) {
 
   let size = 5;
   let group = 0;
-  let view = 'rig';
+  let view = 'pair';
   let settings = null;
   let flight = null;
   let worker = createSolverWorker();
@@ -1142,6 +1228,7 @@ function createGallery(onSelect) {
   const numberLabel = n => String(n).padStart(3,'0');
   const groupTitle = i => numberLabel(i*size+1) + '–' + numberLabel(Math.min((i+1)*size,total));
   const keyFor = (plate, optics) => JSON.stringify([plate,optics]);
+  const portraitKey = (id, index) => id+'/'+index;
   const label = id => ({ '001':'A', '002':'B', '003':'C' })[id];
 
   function present(canvas, data) {
@@ -1159,7 +1246,12 @@ function createGallery(onSelect) {
   function drawCard(id, record, expected) {
     const card = cards.get(id);
     if (!card || card.key !== expected) return;
-    present(card.canvas,record);
+    if (view === 'pair') {
+      drawPortrait(card.portrait,record.portrait);
+      card.projection.getContext('2d').drawImage(record.image,0,0);
+    } else {
+      present(card.canvas,record);
+    }
     card.card.dataset.ready = 'true';
   }
 
@@ -1168,17 +1260,23 @@ function createGallery(onSelect) {
     progress.textContent = count === cards.size ? count + ' 套已计算' : '正在计算 ' + count + ' / ' + cards.size;
   }
 
-  function makeRecord(model, specs) {
+  function makeRecord(model, specs, portrait) {
     const image = document.createElement('canvas');
     image.width = image.height = previewSize;
     drawLight(image.getContext('2d'),model);
-    return { image, model:{ bench:model.bench }, settings:specs };
+    return { image, portrait, model:{ bench:model.bench }, settings:specs };
   }
 
   function receive(result) {
     const request = flight;
     flight = null;
-    const record = makeRecord(result,request.specs);
+    const key = portraitKey(request.id,request.specs.index);
+    if (result.portrait) {
+      portraits.set(key,result.portrait);
+      if (portraits.size > 100) portraits.delete(portraits.keys().next().value);
+    }
+    const portrait = portraits.get(key);
+    const record = makeRecord(result,request.specs,portrait);
     cache.set(request.key,record);
     if (cache.size > 32) cache.delete(cache.keys().next().value);
     drawCard(request.id,record,request.key);
@@ -1194,10 +1292,13 @@ function createGallery(onSelect) {
     const [id, card] = entry;
     const specs = { ...settings, plate:id };
     flight = { id, key:card.key, specs };
+    const needPortrait = !portraits.has(portraitKey(id,specs.index));
     if (worker) {
-      worker.postMessage({ settings:specs, rays:samples, size:previewSize, shape:false });
+      worker.postMessage({ settings:specs, rays:samples, size:previewSize, portraitSize:needPortrait ? portraitSize : 0 });
     } else {
-      receive(Optics.simulate(specs,samples,previewSize));
+      const model = Optics.simulate(specs,samples,previewSize);
+      const portrait = needPortrait ? Optics.glassPortrait(id,specs.index,portraitSize) : null;
+      receive({ ...model, portrait });
     }
   }
 
@@ -1235,17 +1336,37 @@ function createGallery(onSelect) {
     top.append(title,hint);
     const preview = document.createElement('span');
     preview.className = 'card-preview';
+    preview.hidden = view === 'pair';
     const canvas = document.createElement('canvas');
     canvas.width = 320;
     canvas.height = 240;
     canvas.setAttribute('role','img');
     canvas.setAttribute('aria-label',id+' 号片盒及其计算光纹');
     preview.append(canvas);
-    card.append(top,preview);
-    card.addEventListener('click',() => onSelect(id));
+    const pair = document.createElement('span');
+    pair.className = 'card-pair';
+    pair.hidden = view !== 'pair';
+    function labelledImage(title, dimension) {
+      const panel = document.createElement('span');
+      panel.className = 'pair-image';
+      const image = document.createElement('canvas');
+      image.width = image.height = dimension;
+      image.setAttribute('role','img');
+      image.setAttribute('aria-label',id+' 号 · '+title);
+      const caption = document.createElement('span');
+      caption.className = 'pair-caption';
+      caption.textContent = title;
+      panel.append(image,caption);
+      pair.append(panel);
+      return image;
+    }
+    const portrait = labelledImage('玻璃正面 · 背光',portraitSize);
+    const projection = labelledImage('接收屏光纹',previewSize);
+    card.append(top,preview,pair);
+    card.addEventListener('click',() => onSelect(id,view));
     grid.append(card);
     const key = keyFor(id,settings);
-    cards.set(id,{ card,canvas,key });
+    cards.set(id,{ card,canvas,key,pair,preview,portrait,projection });
     if (cache.has(key)) drawCard(id,cache.get(key),key);
   }
 
@@ -1259,6 +1380,8 @@ function createGallery(onSelect) {
   function renderGroup() {
     if (!settings) return;
     range.textContent = groupTitle(group);
+    grid.dataset.previewMode = view;
+    grid.dataset.pageSize = size;
     selectGroup.value = group;
     previous.disabled = group === 0;
     next.disabled = (group+1)*size >= total;
@@ -1280,8 +1403,11 @@ function createGallery(onSelect) {
   }));
   previewButtons.forEach(button => button.addEventListener('click',() => {
     view = button.dataset.preview;
+    grid.dataset.previewMode = view;
     for (const option of previewButtons) option.setAttribute('aria-pressed',String(option===button));
     for (const [id,card] of cards) {
+      card.pair.hidden = view !== 'pair';
+      card.preview.hidden = view === 'pair';
       if (cache.has(card.key)) drawCard(id,cache.get(card.key),card.key);
     }
   }));
@@ -1319,6 +1445,8 @@ const size = screen.width;
 const mapSize = 90;
 const rays = matchMedia('(max-width: 605px)').matches ? 32000 : 64000;
 const bench = createBench(get('bench-view'), screen);
+const singlePortrait = get('single-portrait');
+const singleProjection = get('single-projection').getContext('2d');
 
 const picker = get('plate-picker');
 for (let number = 1; number <= 100; number++) {
@@ -1335,11 +1463,27 @@ let active = false;
 let showingOverlay = false;
 let shapePixels = null;
 let shapePlate = null;
+let portraitKey = null;
 
-const gallery = createGallery(id => {
+const gallery = createGallery((id,view) => {
   picker.value = id;
+  if (view === 'pair') setComparison(true);
+  else document.querySelector('[data-view="overview"]').click();
   setView('single');
 });
+
+function setComparison(enabled) {
+  get('bench-view').hidden = enabled;
+  get('bench-zoom').hidden = enabled;
+  get('bench-instructions').hidden = enabled;
+  get('single-pair').hidden = !enabled;
+  get('scope-panel').hidden = enabled;
+  get('compare-view').setAttribute('aria-pressed',String(enabled));
+  get('bench-title').textContent = enabled ? '玻璃与光纹' : '三维台架';
+  if (enabled) {
+    for (const button of document.querySelectorAll('[data-view]')) button.setAttribute('aria-pressed','false');
+  }
+}
 
 function setView(view) {
   activeView = view;
@@ -1384,6 +1528,7 @@ function renderScreen() {
   referenceKey.hidden = !useOverlay;
   commonKey.hidden = !useOverlay;
   drawLight(screenCtx,model,useOverlay ? baseline.model : null);
+  singleProjection.drawImage(screen,0,0);
   bench.refreshTexture();
 }
 
@@ -1451,6 +1596,10 @@ function onResult(result) {
   if (!pending || !model) {
     model = result;
     if (!baseline) storeReference(result, settings);
+    if (result.portrait) {
+      portraitKey = settings.plate+'/'+settings.index;
+      drawPortrait(singlePortrait,result.portrait);
+    }
     bench.update(result, settings);
     renderShape(result, settings);
     renderMetrics(result);
@@ -1461,6 +1610,7 @@ function onResult(result) {
   if (pending) {
     requestAnimationFrame(run);
   } else {
+    get('single-pair').setAttribute('aria-busy','false');
     get('capture').disabled = false;
     const clipped = result.misses / result.rays;
     status.textContent = result.rays.toLocaleString('zh-CN') + ' 条光线' +
@@ -1485,14 +1635,16 @@ function run() {
   sent = readSettings();
   pending = false;
   active = true;
-  const job = { settings: sent, rays, size, mapSize, shape: shapePlate !== sent.plate };
+  const portraitSize = portraitKey === sent.plate+'/'+sent.index ? 0 : singlePortrait.width;
+  const job = { settings: sent, rays, size, mapSize, shape: shapePlate !== sent.plate, portraitSize };
   if (worker) {
     worker.postMessage(job);
     return;
   }
   const result = Optics.simulate(job.settings, job.rays, job.size);
   const shape = job.shape ? Optics.sampleShape(job.settings.plate, job.mapSize, 18) : null;
-  onResult({ ...result, shape });
+  const portrait = portraitSize ? Optics.glassPortrait(sent.plate,sent.index,portraitSize) : null;
+  onResult({ ...result, shape, portrait });
 }
 
 function queue() {
@@ -1502,6 +1654,7 @@ function queue() {
     gallery.refresh(settings);
     return;
   }
+  if (portraitKey !== settings.plate+'/'+settings.index) get('single-pair').setAttribute('aria-busy','true');
   pending = true;
   get('capture').disabled = true;
   status.textContent = '正在计算光纹…';
@@ -1512,6 +1665,8 @@ for (const key of keys) get(key).addEventListener('input', queue);
 picker.addEventListener('change', queue);
 get('go-gallery').addEventListener('click',() => setView('gallery'));
 get('go-single').addEventListener('click',() => setView('single'));
+get('compare-view').addEventListener('click',() => setComparison(true));
+for (const button of document.querySelectorAll('[data-view]')) button.addEventListener('click',() => setComparison(false));
 function nudge(id, step, digits) {
   const input = get(id);
   input.value = Math.min(Number(input.max),Number(input.value)+step).toFixed(digits);
