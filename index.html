@@ -1,0 +1,1547 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>三维光纹台架 · 三片玻璃</title>
+<style>
+:root {
+  color-scheme: dark;
+  --page:#101519; --panel:#171e24; --inset:#11191f; --border:#2e3b45;
+  --text:#e5edf2; --muted:#9aafbd; --dim:#7f98a9; --cyan:#75dcec;
+  --cyan-pressed:#15373d; --amber:#efb26f;
+  font-family:"PingFang SC","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif;
+}
+* { box-sizing:border-box; }
+body { margin:0; background:var(--page); color:var(--text); }
+button,input { font:inherit; }
+[hidden] { display:none !important; }
+button {
+  border:1px solid var(--border); background:var(--panel); color:var(--text);
+  border-radius:6px; min-height:36px; padding:5px 11px; cursor:pointer;
+}
+button:hover:not(:disabled) { background:#24343c; border-color:#597787; }
+button:focus-visible, input:focus-visible, summary:focus-visible { outline:2px solid var(--cyan); outline-offset:3px; }
+button:disabled { opacity:.5; cursor:default; }
+button.primary { background:var(--cyan-pressed); border-color:#447a82; color:#c4f4fa; }
+button[aria-pressed="true"] { background:var(--cyan-pressed); border-color:var(--cyan); color:#dcfbff; }
+a { color:var(--cyan); }
+main { max-width:1430px; margin:0 auto; padding:34px 38px 30px; }
+header { display:flex; align-items:flex-end; justify-content:space-between; gap:16px; padding:0 0 22px; border-bottom:1px solid var(--border); margin-bottom:22px; }
+h1 { margin:0 0 6px; font-size:clamp(28px,4.3vw,43px); font-weight:690; letter-spacing:.04em; line-height:1.16; }
+header p,.subtle { margin:0; color:var(--muted); font-size:13px; line-height:1.6; }
+.workspace { display:grid; grid-template-columns:minmax(207px,238px) minmax(300px,1fr) minmax(216px,251px); gap:14px; align-items:start; }
+.panel { border:1px solid var(--border); border-radius:9px; background:var(--panel); padding:17px; min-width:0; }
+h2,h3 { margin:0; font-weight:640; }
+h2 { font-size:15px; }
+h3 { font-size:13px; color:var(--muted); }
+.heading { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:11px; }
+fieldset { margin:0; padding:0; border:0; min-width:0; }
+fieldset + fieldset { border-top:1px solid var(--border); margin-top:14px; padding-top:13px; }
+fieldset legend { padding:0; margin-bottom:7px; font-size:13px; color:var(--muted); }
+select { background:var(--inset); color:var(--text); font:inherit; border:1px solid var(--border); border-radius:6px; padding:7px 9px; min-height:33px; }
+.sample-select { display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; gap:8px; margin-bottom:12px; font-size:13px; color:var(--muted); }
+.knob { margin:0 0 7px; }
+.label { display:flex; justify-content:space-between; gap:6px; align-items:baseline; font-size:12px; }
+output,.numeric { font-family:ui-monospace,SFMono-Regular,monospace; font-variant-numeric:tabular-nums; white-space:nowrap; }
+output { color:var(--cyan); font-size:12px; }
+input[type="range"] { appearance:none; width:100%; margin:4px 0 0; background:transparent; height:16px; accent-color:var(--cyan); cursor:ew-resize; display:block; }
+input[type="range"]::-webkit-slider-runnable-track { height:3px; border-radius:15px; background:#435663; }
+input[type="range"]::-webkit-slider-thumb { appearance:none; width:12px; height:12px; border:1px solid #b5edf3; border-radius:50%; background:#5fc3d4; margin-top:-4.5px; }
+input[type="range"]::-moz-range-track { height:3px; background:#435663; border-radius:15px; }
+input[type="range"]::-moz-range-thumb { width:11px; height:11px; border:1px solid #b5edf3; border-radius:50%; background:#5fc3d4; }
+.button-row { display:flex; gap:6px; flex-wrap:wrap; }
+.button-row > button { flex:1 1 auto; min-height:32px; font-size:12px; }
+.small-btn { min-height:30px; font-size:12px; flex-shrink:0; white-space:nowrap; }
+.scope .heading { margin:0 0 13px; }
+.screen-shell { width:min(100%,510px); margin:0 auto; }
+.viewport { position:relative; width:100%; aspect-ratio:1; isolation:isolate; background:#050a0f; border:1px solid #45616e; }
+.viewport canvas { display:block; width:100%; height:100%; }
+.reticle { position:absolute; inset:0; background-image:repeating-linear-gradient(to right,transparent 0 calc(10% - .5px),#90c4d022 calc(10% - .5px) calc(10% + .5px),transparent calc(10% + .5px) 20%),repeating-linear-gradient(to bottom,transparent 0 calc(10% - .5px),#90c4d022 calc(10% - .5px) calc(10% + .5px),transparent calc(10% + .5px) 20%); opacity:.8; pointer-events:none; }
+.reticle::after,.reticle::before { position:absolute; content:""; background:#a4bac64d; }
+.reticle::after { height:1px; width:100%; top:50%; }
+.reticle::before { width:1px; height:100%; left:50%; }
+.reticle[hidden] { display:none; }
+.ticks { display:grid; grid-template-columns:repeat(5,1fr); text-align:center; margin:6px 0 0; color:var(--dim); font-size:11px; }
+.scope-footer { display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap; border-top:1px solid var(--border); padding-top:10px; margin-top:10px; color:var(--muted); min-height:32px; }
+.status { font-size:11px; }
+.keys { display:flex; gap:12px; font-size:11px; }
+.keys span::before { display:inline-block; width:7px; height:7px; content:""; margin-right:5px; border-radius:50%; background:#69d9ec; }
+.keys .reference-key::before { background:var(--amber); }
+.keys .common-key::before { background:#e0eaf0; }
+.keys [hidden] { display:none; }
+.side { display:grid; gap:12px; min-width:0; }
+.bench-panel { padding:14px; }
+.bench-tools { display:flex; gap:6px; justify-content:space-between; align-items:center; flex-wrap:wrap; margin:9px 0; }
+.bench-tools div { display:flex; gap:5px; flex-wrap:wrap; }
+.bench-tools button { min-height:30px; font-size:12px; padding-inline:8px; }
+.bench-view { position:relative; min-height:290px; height:clamp(440px,43vw,580px); border:1px solid #334751; border-radius:5px; overflow:hidden; background:#0a1016; cursor:grab; touch-action:none; }
+.bench-view:focus-visible { outline:2px solid var(--cyan); outline-offset:2px; }
+.bench-view.dragging { cursor:grabbing; }
+.bench-view canvas { display:block; width:100%; height:100%; }
+.bench-footer { display:flex; justify-content:space-between; gap:5px 14px; flex-wrap:wrap; align-items:baseline; margin-top:9px; }
+.bench-instructions { margin:0; }
+.bench-entry { color:var(--cyan); font-size:12px; }
+.bench-fallback { position:absolute; inset:30% 12% auto; padding:10px; background:#182c37; border:1px solid #445a68; text-align:center; }
+.scope .heading { align-items:flex-start; }
+.mode-nav { display:flex; gap:6px; flex-wrap:wrap; }
+.mode-nav button { min-height:34px; }
+.gallery-head { display:flex; gap:10px 20px; align-items:baseline; justify-content:space-between; flex-wrap:wrap; margin-bottom:10px; }
+.gallery-head h2 { font-size:23px; }
+.gallery-head .subtle { color:var(--cyan); }
+.gallery-controls { display:flex; gap:10px 17px; flex-wrap:wrap; justify-content:space-between; align-items:center; margin-bottom:13px; }
+.gallery-controls > div { display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
+.gallery-controls button,.gallery-controls select { min-height:33px; font-size:12px; }
+.gallery-controls span { color:var(--muted); font-size:12px; }
+.gallery-grid { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); align-items:start; gap:11px; }
+.gallery-card { display:block; width:100%; padding:0; overflow:hidden; text-align:left; border-radius:8px; }
+.gallery-card:not([data-ready]) .card-preview { opacity:.55; }
+.gallery-card .card-top { display:flex; justify-content:space-between; align-items:center; gap:7px; padding:8px 10px; }
+.gallery-card .card-number { color:var(--cyan); font-size:19px; font-weight:650; }
+.gallery-card .card-hint { color:var(--muted); font-size:11px; }
+.gallery-card .card-preview { display:block; position:relative; background:#0b1016; border-top:1px solid var(--border); }
+.gallery-card canvas { display:block; width:100%; aspect-ratio:4/3; }
+.gallery-footer { min-height:29px; margin-top:10px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:4px 12px; }
+.gallery-footer p { font-size:12px; }
+.baseline { color:var(--muted); font-size:12px; margin:0 0 8px; line-height:1.5; }
+dl { padding:0; margin:0; }
+dl div { display:flex; justify-content:space-between; align-items:baseline; gap:7px; border-top:1px solid var(--border); padding:9px 0; }
+dt { color:var(--muted); font-size:12px; }
+dd { margin:0; font-size:14px; }
+dd.major { color:var(--cyan); font-size:25px; line-height:1; }
+.metrics .button-row { padding-top:6px; }
+.map-layout { display:grid; grid-template-columns:minmax(84px,1fr) minmax(66px,.8fr); gap:10px; align-items:center; }
+.map-layout canvas { width:100%; aspect-ratio:1; border:1px solid #38515f; display:block; background:#142631; }
+.map-notes { display:grid; gap:7px; font-size:11px; line-height:1.55; color:var(--muted); }
+.scale { width:100%; max-width:96px; height:5px; background:linear-gradient(90deg,#132636,#305f6f,#9dd6d0); }
+details { border-top:1px solid var(--border); margin-top:15px; padding:14px 0 0; font-size:13px; color:var(--muted); line-height:1.7; }
+summary { width:fit-content; cursor:pointer; color:var(--text); }
+details p { max-width:850px; margin:8px 0 0; }
+@media(max-width:1100px) { main { padding-left:22px; padding-right:22px; } .workspace { gap:10px; } .panel { padding:12px; } }
+@media(max-width:925px) {
+  .workspace { grid-template-columns:minmax(205px, 250px) minmax(0,1fr); }
+  .side { grid-column:1/-1; grid-template-columns:1fr 1fr; }
+  .scope { grid-row:span 2; }
+  .bench-view { height:425px; }
+  .gallery-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
+}
+@media(max-width:605px) {
+  main { padding:23px 13px; } header { align-items:flex-start; margin-bottom:12px; padding-bottom:12px; }
+  header { flex-wrap:wrap; }
+  .workspace { grid-template-columns:minmax(0,1fr); }
+  .bench-panel { grid-row:1; }
+  .bench-view { height:350px; }
+  .scope { grid-row:auto; }
+  .gallery-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
+  .gallery-card .card-top { padding:6px 8px; }
+  .controls fieldset + fieldset { min-width:0; }
+  .side { grid-column:1; grid-template-columns:minmax(0,1fr); }
+  .map-layout { grid-template-columns:minmax(100px,154px) 1fr; }
+}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>三维光纹台架</h1>
+      <p>100 片玻璃 · 逐片比较接收屏光纹</p>
+    </div>
+    <nav class="mode-nav" aria-label="查看方式">
+      <button id="go-gallery" type="button" aria-pressed="true">100 片总览</button>
+      <button id="go-single" type="button" aria-pressed="false">单套台架</button>
+    </nav>
+  </header>
+  <section id="gallery" aria-labelledby="gallery-title">
+    <div class="gallery-head">
+      <h2 id="gallery-title">片号 <span id="gallery-range" class="numeric">001–005</span></h2>
+      <p class="subtle" id="gallery-settings"></p>
+    </div>
+    <div class="gallery-controls">
+      <div aria-label="每页片数">
+        <button type="button" data-size="5" aria-pressed="true">每页 5 套</button>
+        <button type="button" data-size="10" aria-pressed="false">每页 10 套</button>
+      </div>
+      <div aria-label="预览画面">
+        <button type="button" data-preview="rig" aria-pressed="true">台架</button>
+        <button type="button" data-preview="wall" aria-pressed="false">只看光纹</button>
+      </div>
+      <div aria-label="组内装夹条件">
+        <button type="button" id="gallery-nudge">全组微移 +0.20 mm</button>
+        <button type="button" id="gallery-tilt">全组装歪 +0.5°</button>
+        <button type="button" id="gallery-zero">归零</button>
+      </div>
+      <div aria-label="切换分组">
+        <button type="button" id="gallery-prev" aria-label="上一组">←</button>
+        <select id="gallery-group" aria-label="切换到指定片号组"></select>
+        <button type="button" id="gallery-next" aria-label="下一组">→</button>
+      </div>
+    </div>
+    <div id="gallery-grid" class="gallery-grid"></div>
+    <div class="gallery-footer">
+      <p class="subtle">点击任一片号进入单套台架，旋转或放大查看入光点。</p>
+      <p class="subtle numeric" id="gallery-progress" role="status"></p>
+    </div>
+  </section>
+  <div class="workspace" id="single-view" hidden>
+    <section class="panel controls" aria-labelledby="controls-title">
+      <div class="heading"><h2 id="controls-title">玻璃与装夹</h2></div>
+      <label for="plate-picker" class="sample-select">片号 <select id="plate-picker"></select></label>
+      <fieldset aria-label="光点偏移与片盒倾角">
+        <div class="knob">
+          <label for="dx" class="label">光点偏移 X <output for="dx" id="dx-val"></output></label>
+          <input type="range" id="dx" min="-6" max="6" step=".05" value="0">
+        </div>
+        <div class="knob">
+          <label for="dy" class="label">光点偏移 Y <output for="dy" id="dy-val"></output></label>
+          <input type="range" id="dy" min="-6" max="6" step=".05" value="0">
+        </div>
+        <div class="knob">
+          <label for="tx" class="label">片盒绕 X 轴倾斜 <output for="tx" id="tx-val"></output></label>
+          <input type="range" id="tx" min="-8" max="8" step=".1" value="0">
+        </div>
+        <div class="knob">
+          <label for="ty" class="label">片盒绕 Y 轴倾斜 <output for="ty" id="ty-val"></output></label>
+          <input type="range" id="ty" min="-8" max="8" step=".1" value="0">
+        </div>
+        <div class="button-row">
+          <button type="button" id="nudge">沿 X 微移 +0.20 mm</button>
+          <button type="button" id="tilt">绕 Y 装歪 +0.5°</button>
+          <button type="button" id="zero">归零</button>
+        </div>
+      </fieldset>
+      <fieldset aria-label="光学参数">
+        <div class="knob">
+          <label for="distance" class="label">玻璃到屏 <output for="distance" id="distance-val"></output></label>
+          <input type="range" id="distance" min="100" max="600" step="5" value="300">
+        </div>
+        <div class="knob">
+          <label for="diameter" class="label">光束直径 <output for="diameter" id="diameter-val"></output></label>
+          <input type="range" id="diameter" min=".4" max="8" step=".1" value="3.6">
+        </div>
+        <div class="knob">
+          <label for="index" class="label">玻璃折射率 <output for="index" id="index-val"></output></label>
+          <input type="range" id="index" min="1.35" max="1.75" step=".01" value="1.52">
+        </div>
+      </fieldset>
+    </section>
+
+    <section class="panel bench-panel" aria-labelledby="bench-title">
+      <div class="heading"><h2 id="bench-title">三维台架</h2><span class="subtle">单位 mm</span></div>
+      <div class="bench-tools">
+        <div aria-label="三维视角">
+          <button type="button" data-view="overview" aria-pressed="true">整机</button>
+          <button type="button" data-view="entry" aria-pressed="false">看入光点</button>
+          <button type="button" data-view="receiver" aria-pressed="false">看接收屏</button>
+        </div>
+        <div aria-label="三维视图缩放">
+          <button type="button" data-zoom="1.25" aria-label="放大台架">＋</button>
+          <button type="button" data-zoom="0.8" aria-label="缩小台架">−</button>
+        </div>
+      </div>
+      <div class="bench-view" id="bench-view" tabindex="0" aria-label="交互式三维光学台架" aria-describedby="bench-instructions">
+        <canvas id="bench-canvas" role="img" aria-label="固定激光、可倾斜玻璃片盒、实算光线路径及接收屏"></canvas>
+        <p class="bench-fallback" hidden></p>
+      </div>
+      <div class="bench-footer">
+        <p class="subtle bench-instructions" id="bench-instructions">拖动转视角，滚轮或 ＋／− 缩放。小圆环标出入光点。</p>
+        <p class="subtle bench-entry numeric" id="bench-entry">入光点 —</p>
+      </div>
+    </section>
+
+    <aside class="side" aria-label="接收屏、基准比较和入光位置">
+    <section class="panel scope" aria-labelledby="scope-title">
+      <div class="heading">
+        <div><h2 id="scope-title">接收屏</h2><p class="subtle">250 × 250 mm · 中心是未偏移光轴</p></div>
+        <button type="button" id="grid-toggle" class="small-btn" aria-pressed="true">网格</button>
+      </div>
+      <div class="screen-shell">
+        <div class="viewport">
+          <canvas id="screen" width="256" height="256" role="img" aria-label="光线追迹计算出的接收屏照度分布"></canvas>
+          <div class="reticle" id="reticle" aria-hidden="true"></div>
+        </div>
+        <div class="ticks numeric" aria-hidden="true"><span>−100</span><span>−50</span><span>0</span><span>+50</span><span>+100 mm</span></div>
+      </div>
+      <div class="scope-footer">
+        <div class="keys"><span>当前光纹</span><span class="reference-key" id="reference-key" hidden>基准光纹</span><span class="common-key" id="common-key" hidden>重合</span></div>
+        <span class="status numeric" id="status" role="status">正在准备光线追迹…</span>
+      </div>
+    </section>
+
+      <section class="panel metrics" aria-labelledby="metrics-title">
+        <div class="heading"><h2 id="metrics-title">装夹对比</h2></div>
+        <p class="baseline" id="baseline">基准 · 等待初次计算</p>
+        <dl>
+          <div><dt>屏上重合度</dt><dd id="similarity" class="numeric major">—</dd></div>
+          <div><dt>光纹中心位移</dt><dd id="shift" class="numeric">—</dd></div>
+          <div><dt>入射能量落屏比例</dt><dd id="energy" class="numeric">—</dd></div>
+        </dl>
+        <div class="button-row">
+          <button type="button" id="capture" class="primary" disabled>保存当前为基准</button>
+          <button type="button" id="overlay" aria-pressed="false" disabled>叠加基准</button>
+        </div>
+        <p class="subtle" style="margin-top:9px">重合度按同一屏坐标比较归一化照度。</p>
+      </section>
+      <section class="panel" aria-labelledby="map-title">
+        <div class="heading"><h2 id="map-title">玻璃入光位置</h2></div>
+        <div class="map-layout">
+          <canvas id="height-map" width="180" height="180" role="img" aria-label="模拟裂隙高度、激光入射位置和光斑轮廓"></canvas>
+          <div class="map-notes">
+            <span class="numeric" id="entry">—</span>
+            <span id="map-caption">裂隙高度 · 18 mm 视窗</span>
+            <span class="scale" aria-hidden="true"></span>
+            <span>暗处较低，十字是光束中心。</span>
+          </div>
+        </div>
+      </section>
+    </aside>
+  </div>
+  <details>
+    <summary>物理模型与适用范围</summary>
+    <p>001–100 对应 100 套可复现的虚拟断裂几何，001–003 沿用玻璃 A、B、C。模型在约 3 mm 厚的平玻璃中设一层空气裂隙，裂隙的一面为平面，另一面带有毫米级起伏。入射采用高斯光束，直径按 1/e² 定义，角发散半角设为 1 mrad。平玻璃对照移除空气裂隙。</p>
+    <p>程序逐条求光线与界面的交点，按斯涅尔定律求折射，按无偏振平均的菲涅耳系数分配反射和透射，并处理全反射。每条光线最多追踪 16 次界面。接收屏颜色用固定曝光显示落点照度。</p>
+    <p>这是几何光学模型。样片几何未由实物测量，模拟省略衍射、干涉激光散斑、材料吸收与微观散射。总览每片追迹 24,000 条光线，单套使用更高采样量。实物光纹和装夹公差仍需测量。<a href="https://www.pbr-book.org/4ed/Reflection_Models/Specular_Reflection_and_Transmission" target="_blank" rel="noopener">折射与菲涅耳计算参考</a></p>
+  </details>
+</main>
+<script id="optics-source">
+'use strict';
+
+const Optics = (() => {
+  const HALF_APERTURE = 15;
+  const HALF_SCREEN = 125;
+  const REAR = 1.5;
+  const GAP_LOW = -.12;
+  const GAP_HIGH = .74;
+  const EPSILON = 1e-7;
+  const MAX_EVENTS = 16;
+  const SOURCE_Z = -55;
+
+  // Synthetic fracture geometries in millimetres. The gap's rear face is an
+  // analytic height field with rounded ridges and longer-wavelength undulations.
+  // Each ridge is [height, orientation, offset, width, curvature].
+  const profiles = {
+    A: {
+      ridges: [[.105, .24, -.4, .39, .15], [-.083, 1.24, .43, .34, -.24],
+        [.067, -.76, -.25, .29, .21], [.056, 2.14, .87, .30, .11]],
+      waves: [[.036, .6, 1.12, 1.2], [.022, 1.9, -.96, .65]],
+    },
+    B: {
+      ridges: [[-.106, 1.72, -.5, .38, .18], [.079, -.19, .13, .32, -.16],
+        [.085, .64, .59, .43, .17], [-.052, -1.13, .62, .26, .20]],
+      waves: [[.035, -.64, 1.34, .2], [.027, 1.71, .66, -.32]],
+    },
+    C: {
+      ridges: [[.115, -.94, .16, .42, .18], [.082, .86, .24, .36, -.18],
+        [-.092, .16, -.77, .34, .25], [.054, 1.78, -.30, .25, -.17]],
+      waves: [[.038, 1.31, .92, .52], [.022, -1.52, 2.03, 1.4]],
+    },
+  };
+
+  const numbered = Object.fromEntries([[1, profiles.A], [2, profiles.B], [3, profiles.C]]);
+
+  function numberedProfile(number) {
+    if (!Number.isInteger(number) || number < 1 || number > 100) return null;
+    if (numbered[number]) return numbered[number];
+    let seed = Math.imul(number, 0x6722b19d) | 0;
+    function random() {
+      seed ^= seed << 13;
+      seed ^= seed >>> 17;
+      seed ^= seed << 5;
+      return (seed >>> 0) / 4294967296;
+    }
+    const azimuth = Math.PI * random();
+    const ridges = Array.from({ length: 4 }, (_, i) => [
+      (.035 + .05 * random()) * (random() < .5 ? -1 : 1),
+      azimuth + i * Math.PI / 4 + (random() - .5) * .55,
+      (random() - .5) * 2.75,
+      .23 + .36 * random(),
+      (random() - .5) * .52,
+    ]);
+    const waves = Array.from({ length: 2 }, () => [
+      .012 + .014 * random(), (random() - .5) * 4.4,
+      (random() - .5) * 4.4, Math.PI * 2 * random(),
+    ]);
+    const profile = { ridges, waves };
+    numbered[number] = profile;
+    return profile;
+  }
+
+  function shape(plate) {
+    const profile = profiles[plate] || numberedProfile(Number(plate));
+    if (!profile) return null;
+    const ridges = profile.ridges.map(([height, angle, offset, width, curvature]) =>
+      [height, Math.cos(angle), Math.sin(angle), offset, 1 / (width * width), curvature]);
+    return (x, y) => {
+      let z = .3;
+      let zx = 0;
+      let zy = 0;
+      for (const [height, nx, ny, offset, invW2, curve] of ridges) {
+        const along = -ny * x + nx * y;
+        const bend = Math.tanh(along / 1.6);
+        const across = nx * x + ny * y - offset - curve * along * bend;
+        const bendSlope = curve * (bend + (along / 1.6) * (1 - bend * bend));
+        const raised = height * Math.exp(-.5 * across * across * invW2);
+        const slope = -across * invW2 * raised;
+        z += raised;
+        zx += slope * (nx + bendSlope * ny);
+        zy += slope * (ny - bendSlope * nx);
+      }
+      for (const [height, kx, ky, phase] of profile.waves) {
+        const angle = kx * x + ky * y + phase;
+        const slope = -height * Math.sin(angle);
+        z += height * Math.cos(angle);
+        zx += slope * kx;
+        zy += slope * ky;
+      }
+      return [z, zx, zy];
+    };
+  }
+
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const unit = (x, y, z) => {
+    const l = Math.hypot(x, y, z);
+    return [x / l, y / l, z / l];
+  };
+  const advance = (p, d, t) => [p[0] + t * d[0], p[1] + t * d[1], p[2] + t * d[2]];
+
+  function interact(direction, normal, nFrom, nTo) {
+    if (dot(direction, normal) < 0) normal = normal.map((v) => -v);
+    const cosIn = Math.min(1, dot(direction, normal));
+    const reflected = advance(direction, normal, -2 * cosIn);
+    if (nFrom === nTo) return { transmitted: direction, reflected, reflectance: 0 };
+    const ratio = nFrom / nTo;
+    const k = 1 - ratio * ratio * (1 - cosIn * cosIn);
+    if (k <= 0) return { transmitted: null, reflected, reflectance: 1 };
+    const cosOut = Math.sqrt(k);
+    const s = (nFrom * cosIn - nTo * cosOut) / (nFrom * cosIn + nTo * cosOut);
+    const p = (nTo * cosIn - nFrom * cosOut) / (nTo * cosIn + nFrom * cosOut);
+    const shift = cosOut - ratio * cosIn;
+    const transmitted = direction.map((part, i) => ratio * part + shift * normal[i]);
+    return { reflected, transmitted, reflectance: (s * s + p * p) / 2 };
+  }
+
+  function frame(tx, ty) {
+    const x = tx * Math.PI / 180;
+    const y = ty * Math.PI / 180;
+    const cx = Math.cos(x), sx = Math.sin(x), cy = Math.cos(y), sy = Math.sin(y);
+    const right = [cy, 0, -sy];
+    const up = [sy * sx, cx, cy * sx];
+    const forward = [sy * cx, -sx, cy * cx];
+    return {
+      local: (point) => [dot(point, right), dot(point, up), dot(point, forward)],
+      world: (point) => right.map((v, i) => v * point[0] + up[i] * point[1] + forward[i] * point[2]),
+    };
+  }
+
+  function apertureExit(p, d) {
+    const edge = (value, velocity) => Math.abs(velocity) < EPSILON ? Infinity :
+      ((velocity > 0 ? HALF_APERTURE : -HALF_APERTURE) - value) / velocity;
+    return Math.min(edge(p[0], d[0]), edge(p[1], d[1]));
+  }
+
+  function curvedHit(surface, p, d, sideExit) {
+    if (Math.abs(d[2]) > EPSILON) {
+      const t1 = (GAP_LOW - p[2]) / d[2], t2 = (GAP_HIGH - p[2]) / d[2];
+      if (Math.max(t1, t2) <= EPSILON || Math.min(t1, t2) >= sideExit) return null;
+    } else if (p[2] < GAP_LOW || p[2] > GAP_HIGH) {
+      return null;
+    }
+
+    const evaluate = (t) => {
+      const point = advance(p, d, t);
+      const [z, zx, zy] = surface(point[0], point[1]);
+      return { t, point, zx, zy, error: point[2] - z };
+    };
+    const result = ({ t, point, zx, zy }) => ({ t, point, normal: unit(-zx, -zy, 1) });
+
+    // Near-normal rays have one crossing. The bracket handles grazing or
+    // internally reflected rays, for which the same surface can be hit again.
+    if (Math.abs(d[2]) > .62) {
+      let t = (.3 - p[2]) / d[2];
+      for (let pass = 0; pass < 7; pass++) {
+        const e = evaluate(t);
+        if (Math.abs(e.error) < EPSILON) return t > EPSILON && t < sideExit ? result(e) : null;
+        const derivative = d[2] - e.zx * d[0] - e.zy * d[1];
+        if (Math.abs(derivative) < .13) break;
+        t -= e.error / derivative;
+      }
+    }
+
+    const first = Math.abs(d[2]) > EPSILON ? (GAP_LOW - p[2]) / d[2] : -Infinity;
+    const last = Math.abs(d[2]) > EPSILON ? (GAP_HIGH - p[2]) / d[2] : Infinity;
+    let begin = Math.max(4 * EPSILON, Math.min(first, last));
+    const end = Math.min(sideExit, Math.max(first, last));
+    if (!(end > begin)) return null;
+    let a = evaluate(begin);
+    const segments = Math.max(5, Math.ceil((end - begin) / .05));
+    for (let step = 1; step <= segments; step++) {
+      const b = evaluate(begin + (end - begin) * step / segments);
+      if (a.error * b.error <= 0) {
+        let lo = a, hi = b;
+        for (let i = 0; i < 22; i++) {
+          const mid = evaluate((lo.t + hi.t) / 2);
+          if (Math.abs(mid.error) < EPSILON) return result(mid);
+          if (lo.error * mid.error <= 0) hi = mid;
+          else lo = mid;
+        }
+        return result(evaluate((lo.t + hi.t) / 2));
+      }
+      a = b;
+    }
+    return null;
+  }
+
+  function interfaceHit(boundary, p, d, limit) {
+    if (typeof boundary === 'function') return curvedHit(boundary, p, d, limit);
+    if (Math.abs(d[2]) < EPSILON) return null;
+    const t = (boundary - p[2]) / d[2];
+    return t > EPSILON && t < limit ? { t, point: advance(p, d, t), normal: [0, 0, 1] } : null;
+  }
+
+  function createSystem(settings) {
+    const orientation = frame(settings.tx, settings.ty);
+    const rearFace = shape(settings.plate);
+    return {
+      orientation, screenZ: REAR + settings.distance,
+      boundaries: rearFace ? [-REAR, -.34, rearFace, REAR] : [-REAR, REAR],
+      indices: rearFace ? [1, settings.index, 1, settings.index, 1] : [1, settings.index, 1],
+    };
+  }
+
+  function trace(system, origin, direction, random, path = null) {
+    const { orientation, boundaries, indices, screenZ } = system;
+    let p = orientation.local(origin);
+    let d = orientation.local(direction);
+    let region = 0;
+
+    for (let event = 0; event < MAX_EVENTS; event++) {
+      const limit = region === 0 ? Infinity : apertureExit(p, d);
+      const behind = region > 0 ? interfaceHit(boundaries[region - 1], p, d, limit) : null;
+      const ahead = interfaceHit(boundaries[region], p, d, limit);
+      const goesAhead = ahead && (!behind || ahead.t < behind.t);
+      const hit = goesAhead ? ahead : behind;
+      if (!hit || Math.max(Math.abs(hit.point[0]), Math.abs(hit.point[1])) >= HALF_APERTURE) {
+        return { status: 'blocked' };
+      }
+
+      if (path) path.push(orientation.world(hit.point));
+      const next = region + (goesAhead ? 1 : -1);
+      const result = interact(d, hit.normal, indices[region], indices[next]);
+      if (!result.transmitted || random() < result.reflectance) {
+        d = result.reflected;
+        if (region === 0) return { status: 'reflected' };
+      } else {
+        d = result.transmitted;
+        region = next;
+        if (region === 0) return { status: 'reflected' };
+        if (region === boundaries.length) {
+          const scenePoint = orientation.world(hit.point);
+          const sceneDir = orientation.world(d);
+          if (sceneDir[2] <= 0) return { status: 'misses' };
+          const screen = advance(scenePoint, sceneDir, (screenZ - scenePoint[2]) / sceneDir[2]);
+          if (path) path.push(screen);
+          const status = Math.max(Math.abs(screen[0]), Math.abs(screen[1])) < HALF_SCREEN ? 'hits' : 'misses';
+          return { status, x: screen[0], y: screen[1], direction: sceneDir };
+        }
+      }
+      p = advance(hit.point, d, 4 * EPSILON);
+    }
+    return { status: 'limit' };
+  }
+
+  function halton(i, base) {
+    let place = 1 / base;
+    let total = 0;
+    while (i > 0) {
+      total += (i % base) * place;
+      i = Math.floor(i / base);
+      place /= base;
+    }
+    return total;
+  }
+
+  let samples = new Float64Array(0);
+  function gaussianSamples(count) {
+    if (samples.length >= count * 4) return samples;
+    samples = new Float64Array(count * 4);
+    for (let i = 0; i < count; i++) {
+      const r = Math.sqrt(-2 * Math.log(halton(i + 1, 2)));
+      const a = 2 * Math.PI * halton(i + 1, 3);
+      const g = Math.sqrt(-2 * Math.log(halton(i + 1, 5)));
+      const b = 2 * Math.PI * halton(i + 1, 7);
+      samples.set([r * Math.cos(a), r * Math.sin(a), g * Math.cos(b), g * Math.sin(b)], i * 4);
+    }
+    return samples;
+  }
+
+  function deposit(grid, size, x, y) {
+    const u = Math.max(0, Math.min(size - 1, (x / 250 + .5) * size - .5));
+    const v = Math.max(0, Math.min(size - 1, (.5 - y / 250) * size - .5));
+    const left = Math.floor(u), top = Math.floor(v);
+    const right = Math.min(left + 1, size - 1), bottom = Math.min(top + 1, size - 1);
+    const wx = u - left, wy = v - top;
+    grid[top * size + left] += (1 - wx) * (1 - wy);
+    grid[top * size + right] += wx * (1 - wy);
+    grid[bottom * size + left] += (1 - wx) * wy;
+    grid[bottom * size + right] += wx * wy;
+  }
+
+  function entryPoint(system, dx, dy) {
+    const p = system.orientation.local([dx, dy, SOURCE_Z]);
+    const d = system.orientation.local([0, 0, 1]);
+    return interfaceHit(-REAR, p, d, Infinity).point;
+  }
+
+  function benchGeometry(system, settings, entry) {
+    const { orientation } = system;
+    const axes = [[1, 0, 0], [0, 1, 0], [0, 0, 1]].map(orientation.world);
+    const source = [settings.dx, settings.dy, SOURCE_Z];
+    const centre = [source];
+    trace(system, source, [0, 0, 1], () => .9999, centre);
+    return { axes, path: centre, entry: orientation.world(entry), screenZ: system.screenZ };
+  }
+
+  function simulate(settings, rays, size) {
+    const system = createSystem(settings);
+    const energy = { hits: 0, misses: 0, reflected: 0, blocked: 0, limit: 0 };
+    const grid = new Float64Array(size * size);
+    const gaussian = gaussianSamples(rays);
+    const beamSigma = settings.diameter / 4;
+    const slopeSigma = .0005; // 1 mrad 1/e² half-angle
+    let xMean = 0, yMean = 0;
+    let state = 0;
+    function random() {
+      state ^= state << 13;
+      state ^= state >>> 17;
+      state ^= state << 5;
+      return (state >>> 0) / 4294967296;
+    }
+    for (let i = 0; i < rays; i++) {
+      const k = i * 4;
+      const x = settings.dx + beamSigma * gaussian[k];
+      const y = settings.dy + beamSigma * gaussian[k + 1];
+      const u = slopeSigma * gaussian[k + 2], v = slopeSigma * gaussian[k + 3];
+      state = Math.imul(i + 1, 0x9e3779b1) | 0;
+      const ray = trace(system, [x + SOURCE_Z * u, y + SOURCE_Z * v, SOURCE_Z], unit(u, v, 1), random);
+      energy[ray.status]++;
+      if (ray.status !== 'hits') continue;
+      deposit(grid, size, ray.x, ray.y);
+      xMean += ray.x;
+      yMean += ray.y;
+    }
+    const hitCount = energy.hits;
+    const centroid = hitCount ? [xMean / hitCount, yMean / hitCount] : null;
+    const entry = entryPoint(system, settings.dx, settings.dy);
+    return { grid, rays, ...energy, centroid, entry: entry.slice(0, 2), bench: benchGeometry(system, settings, entry) };
+  }
+
+  function sampleShape(plate, size, scale) {
+    const surface = shape(plate);
+    const pixels = new Float32Array(size * size);
+    if (!surface) return pixels.fill(.3);
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        pixels[y * size + x] = surface((x / (size - 1) - .5) * scale, (.5 - y / (size - 1)) * scale)[0];
+      }
+    }
+    return pixels;
+  }
+
+  function overlap(a, b) {
+    let integral = 0, aTotal = 0, bTotal = 0;
+    for (let i = 0; i < a.length; i++) {
+      integral += Math.min(a[i], b[i]);
+      aTotal += a[i];
+      bTotal += b[i];
+    }
+    if (aTotal === bTotal) return aTotal ? integral / aTotal : null;
+    if (!aTotal || !bTotal) return null;
+    integral = 0;
+    for (let i = 0; i < a.length; i++) integral += Math.min(a[i] / aTotal, b[i] / bTotal);
+    return integral;
+  }
+
+  function centralRay(settings) {
+    const system = createSystem(settings);
+    return trace(system, [settings.dx, settings.dy, SOURCE_Z], [0, 0, 1], () => .9999);
+  }
+
+  return { simulate, interact, sampleShape, centralRay, overlap };
+})();
+
+globalThis.Optics = Optics;
+if (typeof WorkerGlobalScope !== 'undefined' && globalThis instanceof WorkerGlobalScope) {
+  onmessage = ({ data }) => {
+    const result = Optics.simulate(data.settings, data.rays, data.size);
+    const shape = data.shape ? Optics.sampleShape(data.settings.plate, data.mapSize, 18) : null;
+    postMessage({ ...result, shape },
+      shape ? [result.grid.buffer, shape.buffer] : [result.grid.buffer]);
+  };
+}
+
+</script>
+<script>
+'use strict';
+
+function createBench(view, screen) {
+  const gallery = !view;
+  const canvas = gallery ? document.createElement('canvas') : view.querySelector('canvas');
+  const failure = view?.querySelector('.bench-fallback');
+  const buttons = gallery ? [] : [...document.querySelectorAll('[data-view]')];
+  const dot = (a, b) => a.reduce((sum, value, i) => sum + value * b[i], 0);
+  const add = (a, b) => a.map((value, i) => value + b[i]);
+  const scale = (a, n) => a.map(value => value * n);
+  const cross = (a, b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
+  const unit = a => scale(a, 1 / Math.hypot(...a));
+  const identity = [[1,0,0],[0,1,0],[0,0,1]];
+  const baseY = -137;
+  const views = {
+    overview: gallery ? { yaw: 2.22, pitch: .41 } : { yaw: 1.98, pitch: .52 },
+    entry: { yaw: 2.53, pitch: .24 },
+    receiver: { yaw: 3.08, pitch: .06 },
+  };
+
+  let mode = 'overview';
+  let yaw = views[mode].yaw;
+  let pitch = views[mode].pitch;
+  let zoom = 1;
+  let pending = false;
+  let models = null;
+  let material = null;
+  let textureDirty = true;
+  let sampleDirty = true;
+  let screenImage = screen;
+  let gl;
+  let resources;
+  const staged = {
+    axes: identity, entry: [0,0,-1.5], screenZ: 301.5, path: [],
+  };
+  let geometry = staged;
+  let holder = null;
+  let entries = null;
+  let rays = null;
+  let settings = { plate: 'A', distance: 300 };
+
+  const aperture = document.createElement('canvas');
+  aperture.width = aperture.height = gallery ? 40 : 96;
+  const apertureCtx = aperture.getContext('2d');
+
+  function setup() {
+    const vertex = [
+      'attribute vec3 point; attribute vec4 colour; attribute vec2 texcoord;',
+      'uniform vec3 xAxis, yAxis, zAxis, origin; uniform vec2 magnification;',
+      'varying vec4 rgba; varying vec2 uv; varying float worldZ;',
+      'void main(){',
+      '  vec3 d=point-origin;',
+      '  gl_Position=vec4(dot(d,xAxis)*magnification.x,dot(d,yAxis)*magnification.y,dot(d,zAxis)/1200.0,1.0);',
+      '  rgba=colour; uv=texcoord; worldZ=point.z;',
+      '}',
+    ].join('\n');
+    const fragment = [
+      'precision mediump float; varying vec4 rgba; varying vec2 uv; varying float worldZ;',
+      'uniform sampler2D picture; uniform bool textured; uniform float nearCut;',
+      'void main(){ if(worldZ<nearCut) discard; gl_FragColor=textured?texture2D(picture,uv)*rgba:rgba; }',
+    ].join('\n');
+
+    function compile(type, source) {
+      const shader = gl.createShader(type);
+      gl.shaderSource(shader, source);
+      gl.compileShader(shader);
+      if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(shader));
+      return shader;
+    }
+    const program = gl.createProgram();
+    for (const [type, code] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]]) {
+      const shader = compile(type, code);
+      gl.attachShader(program, shader);
+      gl.deleteShader(shader);
+    }
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
+    gl.useProgram(program);
+    const attributes = Object.fromEntries(['point','colour','texcoord'].map(a => [a, gl.getAttribLocation(program,a)]));
+    const uniforms = Object.fromEntries(['xAxis','yAxis','zAxis','origin','magnification','textured','picture','nearCut'].map(a => [a, gl.getUniformLocation(program,a)]));
+
+    function newTexture() {
+      const texture = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, texture);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      return texture;
+    }
+    const buffer = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+    for (const [name, size, offset] of [['point',3,0],['colour',4,12],['texcoord',2,28]]) {
+      gl.enableVertexAttribArray(attributes[name]);
+      gl.vertexAttribPointer(attributes[name], size, gl.FLOAT, false, 36, offset);
+    }
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthFunc(gl.LEQUAL);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.uniform1i(uniforms.picture, 0);
+    gl.clearColor(.037, .059, .079, 1);
+    return { uniforms, screen: newTexture(), aperture: newTexture() };
+  }
+
+  function vertex(target, point, colour, uv = [0,0]) {
+    target.push(...point, ...colour, ...uv);
+  }
+
+  function quad(target, points, colour) {
+    const uv = [[0,0],[1,0],[1,1],[0,1]];
+    for (const index of [0,1,2,0,2,3]) vertex(target, points[index], colour, uv[index]);
+  }
+
+  function line(target, a, b, colour) {
+    vertex(target,a,colour);
+    vertex(target,b,colour);
+  }
+
+  function box(target, low, high, colour, transform = point => point) {
+    const points = [
+      [low[0],high[1],low[2]], [high[0],high[1],low[2]], [high[0],low[1],low[2]], [low[0],low[1],low[2]],
+      [low[0],high[1],high[2]], [high[0],high[1],high[2]], [high[0],low[1],high[2]], [low[0],low[1],high[2]],
+    ].map(transform);
+    const faces = [[0,1,2,3],[4,5,6,7],[0,1,5,4],[3,2,6,7],[1,5,6,2],[4,0,3,7]];
+    const light = [1,.59,1.29,.53,.91,.72];
+    for (let i = 0; i < faces.length; i++) {
+      const shade = colour.map((v, index) => index === 3 ? v : Math.min(1,v*light[i]));
+      quad(target, faces[i].map(index => points[index]), shade);
+    }
+  }
+
+  function rebuild() {
+    const { axes, screenZ, path, entry } = geometry;
+    const bodies = [];
+    const guides = [];
+    const holderFace = [];
+    const screenFace = [];
+    const rayLines = [];
+    const holderTransform = p => add(add(scale(axes[0],p[0]),scale(axes[1],p[1])),scale(axes[2],p[2]));
+    const floor = [.13,.20,.25,1], metal = [.24,.34,.41,1], footing = [.18,.26,.32,1];
+    const back = screenZ + 29;
+    box(bodies,[-154,baseY-12,-107],[154,baseY,back],floor);
+    for (let x = -150; x <= 150; x += 25) line(guides,[x,baseY+.12,-100],[x,baseY+.12,back-5],[.42,.63,.70,.25]);
+    for (let z = -100; z <= back - 4; z += 25) line(guides,[-150,baseY+.12,z],[150,baseY+.12,z],[.42,.63,.70,.25]);
+
+    box(bodies,[-52,baseY,-25],[52,baseY+8,24],footing);
+    for (const x of [-27,27]) box(bodies,[x-7,baseY+7,-7],[x+7,-38,7],metal);
+    box(bodies,[-43,-43,-8],[43,-33,8],footing);
+    const shades = { A:[.32,.61,.64,1], B:[.63,.47,.28,1], C:[.49,.47,.69,1], flat:[.40,.49,.57,1] };
+    const frame = shades[settings.plate] || ({ '002':shades.B, '003':shades.C })[settings.plate] || shades.A;
+    for (const [x1,y1,x2,y2] of [[-35,-35,-15,35],[15,-35,35,35],[-15,-35,15,-15],[-15,15,15,35]]) {
+      box(bodies,[x1,y1,-4.5],[x2,y2,4.5],frame,holderTransform);
+    }
+    quad(holderFace,[[-15,15,-1.5],[15,15,-1.5],[15,-15,-1.5],[-15,-15,-1.5]].map(holderTransform),[1,1,1,1]);
+
+    for (const x of [-113,113]) {
+      box(bodies,[x-12,baseY,screenZ-18],[x+12,baseY+8,screenZ+20],footing);
+      box(bodies,[x-4,baseY+7,screenZ+3],[x+4,-110,screenZ+8],metal);
+    }
+    box(bodies,[-130,-130,screenZ+.1],[130,130,screenZ+6],[.29,.40,.46,1]);
+    quad(screenFace,[[-125,125,screenZ],[125,125,screenZ],[125,-125,screenZ],[-125,-125,screenZ]],[1,1,1,1]);
+
+    for (let k = 1; k < path.length; k++) line(rayLines,path[k-1],path[k],[.24,.93,1,.64]);
+    const dotAtFace = add(entry, scale(axes[2],-.16));
+    for (let i = 0; i < 20; i++) {
+      const circle = angle => add(add(dotAtFace,scale(axes[0],2.3*Math.cos(angle))),scale(axes[1],2.3*Math.sin(angle)));
+      line(guides,circle(i*Math.PI/10),circle((i+1)*Math.PI/10),[.53,1,1,1]);
+    }
+    holder = new Float32Array(holderFace);
+    entries = new Float32Array(guides);
+    rays = new Float32Array(rayLines);
+    models = { body:new Float32Array(bodies), screen:new Float32Array(screenFace) };
+  }
+
+  function camera(width, height) {
+    const forward = [-Math.sin(yaw)*Math.cos(pitch),-Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch)];
+    const right = unit(cross([0,1,0],forward));
+    const up = cross(forward,right);
+    if (mode === 'entry') {
+      return { forward, right, up, target:geometry.entry, rate:Math.min(width,height)*zoom/100 };
+    }
+    if (mode === 'receiver') {
+      return { forward, right, up, target:[0,0,geometry.screenZ], rate:Math.min(width,height)*zoom/285 };
+    }
+
+    // Fit the actual rail and screen dimensions so moving the screen preserves framing.
+    const box = [];
+    for (const x of [-154,154]) {
+      for (const z of [-107,geometry.screenZ+29]) box.push([x,baseY-12,z]);
+    }
+    for (const x of [-130,130]) {
+      for (const y of [-130,130]) box.push([x,y,geometry.screenZ+6]);
+    }
+    box.push([-36,36,0],[36,36,0]);
+    const xs = box.map(p => dot(p,right));
+    const ys = box.map(p => dot(p,up));
+    const [xmin,xmax,ymin,ymax] = [Math.min(...xs),Math.max(...xs),Math.min(...ys),Math.max(...ys)];
+    const target = add(scale(right,(xmin+xmax)/2),scale(up,(ymin+ymax)/2));
+    const rate = Math.min((width-(gallery?24:40))/(xmax-xmin), (height-(gallery?29:54))/(ymax-ymin))*zoom;
+    return { forward, right, up, target, rate };
+  }
+
+  function drawArrays(mode, data, texture) {
+    if (!data.length) return;
+    gl.uniform1i(resources.uniforms.textured, texture ? 1 : 0);
+    if (texture) gl.bindTexture(gl.TEXTURE_2D,texture);
+    gl.bufferData(gl.ARRAY_BUFFER,data,gl.DYNAMIC_DRAW);
+    gl.drawArrays(mode,0,data.length/9);
+  }
+
+  function draw(snapshotSize = null) {
+    pending = false;
+    if (!resources || gl.isContextLost()) return;
+    const width = snapshotSize?.width ?? canvas.clientWidth;
+    const height = snapshotSize?.height ?? canvas.clientHeight;
+    if (width < 10 || height < 10) return;
+    const dpr = gallery ? 1 : Math.min(devicePixelRatio || 1,1.8);
+    const w = Math.round(width*dpr), h = Math.round(height*dpr);
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
+    }
+    gl.viewport(0,0,w,h);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    const pose = camera(width,height);
+    const u = resources.uniforms;
+    gl.uniform3fv(u.xAxis,pose.right);
+    gl.uniform3fv(u.yAxis,pose.up);
+    gl.uniform3fv(u.zAxis,pose.forward);
+    gl.uniform3fv(u.origin,pose.target);
+    gl.uniform2f(u.magnification,2*pose.rate/width,2*pose.rate/height);
+    // In the receiver close-up the viewpoint is immediately in front of the
+    // screen, so the upstream holders do not obscure its projected pattern.
+    gl.uniform1f(u.nearCut,mode === 'receiver' ? geometry.screenZ-7 : -1100);
+    if (textureDirty) {
+      gl.bindTexture(gl.TEXTURE_2D,resources.screen);
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,screenImage);
+      textureDirty = false;
+    }
+    if (sampleDirty) {
+      gl.bindTexture(gl.TEXTURE_2D,resources.aperture);
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,aperture);
+      sampleDirty = false;
+    }
+    drawArrays(gl.TRIANGLES,models.body);
+    drawArrays(gl.TRIANGLES,holder,resources.aperture);
+    drawArrays(gl.TRIANGLES,models.screen,resources.screen);
+    gl.depthMask(false);
+    drawArrays(gl.LINES,entries);
+    drawArrays(gl.LINES,rays);
+    gl.depthMask(true);
+
+  }
+
+  function schedule() {
+    if (gallery || pending || !resources) return;
+    pending = true;
+    requestAnimationFrame(() => draw());
+  }
+
+  function choose(next) {
+    mode = next;
+    ({ yaw, pitch } = views[mode]);
+    zoom = 1;
+    for (const button of buttons) button.setAttribute('aria-pressed',String(button.dataset.view === mode));
+    schedule();
+  }
+
+  function showFailure(message) {
+    if (!failure) return;
+    failure.textContent = message;
+    failure.hidden = false;
+    for (const button of buttons) button.disabled = true;
+  }
+
+  function paintSample(plate) {
+    const n = aperture.width;
+    const values = Optics.sampleShape(plate,n,30);
+    const image = apertureCtx.createImageData(n,n);
+    for (let i = 0; i < values.length; i++) {
+      const t = Math.max(0,Math.min(1,(values[i]-.08)/.48));
+      image.data.set([16+42*t,31+68*t,45+72*t,255],i*4);
+    }
+    apertureCtx.putImageData(image,0,0);
+    material = plate;
+    sampleDirty = true;
+  }
+
+  try {
+    gl = canvas.getContext('webgl',{ antialias:true, alpha:false, preserveDrawingBuffer:true });
+    if (!gl) throw new Error('WebGL unavailable');
+    resources = setup();
+  } catch {
+    showFailure('当前浏览器无法启动三维视图，可继续查看右侧接收屏。');
+    return { update() {}, refreshTexture() {}, snapshot() { return false; } };
+  }
+
+  function update(model, nextSettings) {
+    settings = nextSettings;
+    geometry = model.bench;
+    if (material !== settings.plate) paintSample(settings.plate);
+    rebuild();
+    schedule();
+  }
+
+  if (gallery) {
+    return {
+      snapshot(model, nextSettings, texture, target) {
+        if (gl.isContextLost()) return false;
+        screenImage = texture;
+        textureDirty = true;
+        update(model, nextSettings);
+        draw({ width:target.width, height:target.height });
+        target.getContext('2d').drawImage(canvas,0,0);
+        return true;
+      },
+    };
+  }
+
+  let gesture = null;
+  view.addEventListener('pointerdown',event => {
+    if (event.button !== 0 || gesture) return;
+    gesture = { id:event.pointerId, x:event.clientX, y:event.clientY };
+    view.setPointerCapture(event.pointerId);
+    view.classList.add('dragging');
+  });
+  view.addEventListener('pointermove',event => {
+    if (!gesture || gesture.id !== event.pointerId) return;
+    yaw += (event.clientX - gesture.x)*.009;
+    pitch = Math.max(-1.43,Math.min(1.43,pitch+(event.clientY-gesture.y)*.008));
+    gesture.x = event.clientX;
+    gesture.y = event.clientY;
+    schedule();
+  });
+  for (const eventName of ['pointerup','pointercancel','lostpointercapture']) {
+    view.addEventListener(eventName,event => {
+      if (gesture?.id !== event.pointerId) return;
+      gesture = null;
+      view.classList.remove('dragging');
+    });
+  }
+  function setZoom(factor) {
+    zoom = Math.max(.45,Math.min(4,zoom*factor));
+    schedule();
+  }
+  view.addEventListener('wheel',event => {
+    if (!event.ctrlKey) event.preventDefault();
+    setZoom(Math.exp(-event.deltaY*.0012));
+  },{ passive:false });
+  view.addEventListener('keydown',event => {
+    const actions = {
+      ArrowLeft:() => { yaw-=.11; }, ArrowRight:() => { yaw+=.11; },
+      ArrowUp:() => { pitch=Math.min(1.43,pitch+.11); },
+      ArrowDown:() => { pitch=Math.max(-1.43,pitch-.11); },
+      '+':() => setZoom(1.12), '=':() => setZoom(1.12), '-':() => setZoom(1/1.12),
+      Home:() => choose('overview'),
+    };
+    if (!(event.key in actions)) return;
+    event.preventDefault();
+    actions[event.key]();
+    schedule();
+  });
+  buttons.forEach(button => button.addEventListener('click',() => choose(button.dataset.view)));
+  for (const button of document.querySelectorAll('[data-zoom]')) {
+    button.addEventListener('click',() => setZoom(Number(button.dataset.zoom)));
+  }
+  canvas.addEventListener('webglcontextlost',event => {
+    event.preventDefault();
+    showFailure('三维图形暂时中断。接收屏仍可使用。');
+  });
+  canvas.addEventListener('webglcontextrestored',() => {
+    try {
+      resources = setup();
+      failure.hidden = true;
+      buttons.forEach(button => { button.disabled = false; });
+      textureDirty = sampleDirty = true;
+      schedule();
+    } catch {
+      showFailure('三维图形恢复失败。接收屏仍可使用。');
+    }
+  });
+  new ResizeObserver(schedule).observe(canvas);
+  paintSample(settings.plate);
+  rebuild();
+  schedule();
+  return {
+    update,
+    refreshTexture() {
+      textureDirty = true;
+      schedule();
+    },
+  };
+}
+'use strict';
+
+function drawLight(context, result, reference = null) {
+  const size = context.canvas.width;
+  const image = context.createImageData(size,size);
+  const exposure = 1700 * (size/256)**2;
+  const scale = exposure / result.rays;
+  const referenceScale = reference ? exposure / reference.rays : 0;
+  const curve = (count, gain) => Math.pow(1 - Math.exp(-count * gain), .64);
+  const pixels = image.data;
+  for (let i = 0; i < result.grid.length; i++) {
+    const offset = i * 4;
+    const current = curve(result.grid[i],scale);
+    const previous = reference ? curve(reference.grid[i],referenceScale) : 0;
+    const common = Math.min(current,previous);
+    const cyan = current-common, amber = previous-common;
+    pixels[offset] = 5 + 87*cyan + 232*amber + 189*common;
+    pixels[offset+1] = 10 + 200*cyan + 135*amber + 202*common;
+    pixels[offset+2] = 15 + 240*cyan + 46*amber + 208*common;
+    pixels[offset+3] = 255;
+  }
+  context.putImageData(image,0,0);
+}
+
+function createSolverWorker() {
+  try {
+    const source = document.getElementById('optics-source').textContent;
+    const url = URL.createObjectURL(new Blob([source],{ type:'text/javascript' }));
+    try {
+      return new Worker(url);
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  } catch {
+    return null;
+  }
+}
+
+function createGallery(onSelect) {
+  const total = 100;
+  const previewSize = 176;
+  const samples = 24000;
+  const cache = new Map();
+  const grid = document.getElementById('gallery-grid');
+  const selectGroup = document.getElementById('gallery-group');
+  const progress = document.getElementById('gallery-progress');
+  const previous = document.getElementById('gallery-prev');
+  const next = document.getElementById('gallery-next');
+  const gallerySettings = document.getElementById('gallery-settings');
+  const range = document.getElementById('gallery-range');
+  const quantityButtons = [...document.querySelectorAll('[data-size]')];
+  const previewButtons = [...document.querySelectorAll('[data-preview]')];
+  const cards = new Map();
+
+  let size = 5;
+  let group = 0;
+  let view = 'rig';
+  let settings = null;
+  let flight = null;
+  let worker = createSolverWorker();
+  let renderer = null;
+  let planned = false;
+
+  const numberLabel = n => String(n).padStart(3,'0');
+  const groupTitle = i => numberLabel(i*size+1) + '–' + numberLabel(Math.min((i+1)*size,total));
+  const keyFor = (plate, optics) => JSON.stringify([plate,optics]);
+  const label = id => ({ '001':'A', '002':'B', '003':'C' })[id];
+
+  function present(canvas, data) {
+    const context = canvas.getContext('2d');
+    if (view === 'rig') {
+      renderer ||= createBench(null,null);
+      if (renderer.snapshot(data.model,data.settings,data.image,canvas)) return;
+    }
+    context.fillStyle = '#050a0f';
+    context.fillRect(0,0,canvas.width,canvas.height);
+    const side = Math.min(canvas.width,canvas.height);
+    context.drawImage(data.image,(canvas.width-side)/2,0,side,side);
+  }
+
+  function drawCard(id, record, expected) {
+    const card = cards.get(id);
+    if (!card || card.key !== expected) return;
+    present(card.canvas,record);
+    card.card.dataset.ready = 'true';
+  }
+
+  function updateProgress() {
+    const count = [...cards.values()].filter(entry => entry.card.hasAttribute('data-ready')).length;
+    progress.textContent = count === cards.size ? count + ' 套已计算' : '正在计算 ' + count + ' / ' + cards.size;
+  }
+
+  function makeRecord(model, specs) {
+    const image = document.createElement('canvas');
+    image.width = image.height = previewSize;
+    drawLight(image.getContext('2d'),model);
+    return { image, model:{ bench:model.bench }, settings:specs };
+  }
+
+  function receive(result) {
+    const request = flight;
+    flight = null;
+    const record = makeRecord(result,request.specs);
+    cache.set(request.key,record);
+    if (cache.size > 32) cache.delete(cache.keys().next().value);
+    drawCard(request.id,record,request.key);
+    updateProgress();
+    schedule();
+  }
+
+  function calculate() {
+    planned = false;
+    if (flight || !settings) return;
+    const entry = [...cards.entries()].find(([,card]) => !card.card.hasAttribute('data-ready'));
+    if (!entry) return;
+    const [id, card] = entry;
+    const specs = { ...settings, plate:id };
+    flight = { id, key:card.key, specs };
+    if (worker) {
+      worker.postMessage({ settings:specs, rays:samples, size:previewSize, shape:false });
+    } else {
+      receive(Optics.simulate(specs,samples,previewSize));
+    }
+  }
+
+  function schedule() {
+    if (planned || flight) return;
+    planned = true;
+    requestAnimationFrame(calculate);
+  }
+
+  if (worker) {
+    worker.onmessage = ({ data }) => receive(data);
+    worker.onerror = event => {
+      event.preventDefault();
+      worker.terminate();
+      worker = null;
+      flight = null;
+      schedule();
+    };
+  }
+
+  function addCard(id) {
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = 'gallery-card';
+    card.dataset.sample = id;
+    card.setAttribute('aria-label','查看 '+id+' 号玻璃');
+    const top = document.createElement('span');
+    top.className = 'card-top';
+    const title = document.createElement('span');
+    title.className = 'card-number numeric';
+    title.textContent = id + (label(id) ? ' · '+label(id) : '');
+    const hint = document.createElement('span');
+    hint.className = 'card-hint';
+    hint.textContent = '查看 ↗';
+    top.append(title,hint);
+    const preview = document.createElement('span');
+    preview.className = 'card-preview';
+    const canvas = document.createElement('canvas');
+    canvas.width = 320;
+    canvas.height = 240;
+    canvas.setAttribute('role','img');
+    canvas.setAttribute('aria-label',id+' 号片盒及其计算光纹');
+    preview.append(canvas);
+    card.append(top,preview);
+    card.addEventListener('click',() => onSelect(id));
+    grid.append(card);
+    const key = keyFor(id,settings);
+    cards.set(id,{ card,canvas,key });
+    if (cache.has(key)) drawCard(id,cache.get(key),key);
+  }
+
+  function syncGroupSelect() {
+    selectGroup.replaceChildren();
+    for (let i = 0; i < Math.ceil(total/size); i++) {
+      selectGroup.add(new Option(groupTitle(i),i));
+    }
+  }
+
+  function renderGroup() {
+    if (!settings) return;
+    range.textContent = groupTitle(group);
+    selectGroup.value = group;
+    previous.disabled = group === 0;
+    next.disabled = (group+1)*size >= total;
+    cards.clear();
+    grid.replaceChildren();
+    const begin = group*size+1;
+    for (let index = begin; index < begin+size && index <= total; index++) addCard(numberLabel(index));
+    updateProgress();
+    schedule();
+  }
+
+  quantityButtons.forEach(button => button.addEventListener('click',() => {
+    const first = group*size;
+    size = Number(button.dataset.size);
+    group = Math.floor(first/size);
+    for (const option of quantityButtons) option.setAttribute('aria-pressed',String(option===button));
+    syncGroupSelect();
+    renderGroup();
+  }));
+  previewButtons.forEach(button => button.addEventListener('click',() => {
+    view = button.dataset.preview;
+    for (const option of previewButtons) option.setAttribute('aria-pressed',String(option===button));
+    for (const [id,card] of cards) {
+      if (cache.has(card.key)) drawCard(id,cache.get(card.key),card.key);
+    }
+  }));
+  previous.addEventListener('click',() => { group--; renderGroup(); });
+  next.addEventListener('click',() => { group++; renderGroup(); });
+  selectGroup.addEventListener('change',() => { group = Number(selectGroup.value); renderGroup(); });
+  syncGroupSelect();
+
+  return {
+    refresh(live) {
+      const { plate, ...optics } = live;
+      const label = '屏距 '+optics.distance+' mm · X 偏移 '+optics.dx.toFixed(2)+' mm · 绕 Y 倾角 '+optics.ty.toFixed(1)+'°';
+      gallerySettings.textContent = label;
+      if (JSON.stringify(settings) === JSON.stringify(optics)) return;
+      settings = optics;
+      renderGroup();
+    },
+  };
+}
+</script>
+<script>
+'use strict';
+const get = (id) => document.getElementById(id);
+const keys = ['dx', 'dy', 'tx', 'ty', 'distance', 'diameter', 'index'];
+const degrees = ['tx', 'ty'];
+const signedKeys = ['dx', 'dy', 'tx', 'ty'];
+const screen = get('screen');
+const screenCtx = screen.getContext('2d');
+const map = get('height-map');
+const mapCtx = map.getContext('2d');
+const referenceKey = get('reference-key');
+const commonKey = get('common-key');
+const status = get('status');
+const size = screen.width;
+const mapSize = 90;
+const rays = matchMedia('(max-width: 605px)').matches ? 32000 : 64000;
+const bench = createBench(get('bench-view'), screen);
+
+const picker = get('plate-picker');
+for (let number = 1; number <= 100; number++) {
+  const id = String(number).padStart(3,'0');
+  picker.add(new Option(id + (number <= 3 ? ' · ' + 'ABC'[number-1] : ''),id));
+}
+picker.add(new Option('平玻璃对照','flat'));
+let activeView = 'gallery';
+let model = null;
+let sent = null;
+let baseline = null;
+let pending = false;
+let active = false;
+let showingOverlay = false;
+let shapePixels = null;
+let shapePlate = null;
+
+const gallery = createGallery(id => {
+  picker.value = id;
+  setView('single');
+});
+
+function setView(view) {
+  activeView = view;
+  const showGallery = view === 'gallery';
+  get('gallery').hidden = !showGallery;
+  get('single-view').hidden = showGallery;
+  get('go-gallery').setAttribute('aria-pressed',String(showGallery));
+  get('go-single').setAttribute('aria-pressed',String(!showGallery));
+  queue();
+}
+
+function readSettings() {
+  return Object.fromEntries([['plate', picker.value], ...keys.map((id) => [id, Number(get(id).value)])]);
+}
+
+function plateName(id) {
+  return id === 'flat' ? '平玻璃' : '玻璃 ' + id;
+}
+
+function signNumber(value, digits) {
+  return (value > 0 ? '+' : '') + (Math.abs(value) < 1e-8 ? 0 : value).toFixed(digits);
+}
+
+function updateControls(settings) {
+  for (const key of keys) {
+    const v = settings[key];
+    let label;
+    if (signedKeys.includes(key)) label = signNumber(v, degrees.includes(key) ? 1 : 2) + (degrees.includes(key) ? '°' : ' mm');
+    else if (key === 'index') label = v.toFixed(2);
+    else label = v.toFixed(key === 'diameter' ? 1 : 0) + ' mm';
+    get(key + '-val').textContent = label;
+  }
+  get('nudge').disabled = settings.dx >= 6;
+  get('tilt').disabled = settings.ty >= 8;
+  get('gallery-nudge').disabled = settings.dx >= 6;
+  get('gallery-tilt').disabled = settings.ty >= 8;
+}
+
+function renderScreen() {
+  if (!model) return;
+  const useOverlay = showingOverlay && !!baseline;
+  referenceKey.hidden = !useOverlay;
+  commonKey.hidden = !useOverlay;
+  drawLight(screenCtx,model,useOverlay ? baseline.model : null);
+  bench.refreshTexture();
+}
+
+const shapeImage = (() => {
+  const c = document.createElement('canvas');
+  c.width = c.height = mapSize;
+  return c;
+})();
+const shapeCtx = shapeImage.getContext('2d');
+function renderShape(result, settings) {
+  if (result.shape) {
+    shapePixels = result.shape;
+    shapePlate = settings.plate;
+    const image = shapeCtx.createImageData(mapSize, mapSize);
+    for (let i = 0; i < shapePixels.length; i++) {
+      const t = Math.max(0, Math.min(1, (shapePixels[i] - .10) / .43));
+      const dx = i * 4;
+      image.data[dx] = 15 + t * 128;
+      image.data[dx + 1] = 31 + t * 154;
+      image.data[dx + 2] = 44 + t * 151;
+      image.data[dx + 3] = 255;
+    }
+    shapeCtx.putImageData(image, 0, 0);
+  }
+  if (shapePlate !== settings.plate) return;
+  const w = map.width;
+  const px = (result.entry[0] / 18 + .5) * w;
+  const py = (.5 - result.entry[1] / 18) * w;
+  mapCtx.drawImage(shapeImage, 0, 0, w, w);
+  mapCtx.strokeStyle = '#e1f5ec';
+  mapCtx.lineWidth = 1.6;
+  mapCtx.beginPath();
+  mapCtx.ellipse(px, py, settings.diameter * w / 36, settings.diameter * w / 36, 0, 0, 2 * Math.PI);
+  mapCtx.stroke();
+  mapCtx.beginPath();
+  mapCtx.moveTo(px - 6, py); mapCtx.lineTo(px + 6, py);
+  mapCtx.moveTo(px, py - 6); mapCtx.lineTo(px, py + 6);
+  mapCtx.stroke();
+  get('entry').textContent = signNumber(result.entry[0], 2) + ', ' + signNumber(result.entry[1], 2) + ' mm';
+  get('bench-entry').textContent = '入光点 · X ' + signNumber(result.entry[0],2) + ' · Y ' + signNumber(result.entry[1],2) + ' mm';
+  get('map-caption').textContent = settings.plate === 'flat' ? '平玻璃 · 18 mm 视窗' : '裂隙高度 · 18 mm 视窗';
+}
+
+function storeReference(result, settings) {
+  baseline = { model: result, settings: { ...settings } };
+  get('baseline').textContent = '基准 · ' + plateName(settings.plate) + ' · ' + settings.distance + ' mm';
+  get('overlay').disabled = false;
+}
+
+function renderMetrics(result) {
+  const ref = baseline?.model;
+  const match = ref ? Optics.overlap(result.grid, ref.grid) : null;
+  get('similarity').textContent = match === null ? '—' : (100 * match).toFixed(1) + '%';
+  const change = result.centroid && ref?.centroid ?
+    Math.hypot(result.centroid[0] - ref.centroid[0], result.centroid[1] - ref.centroid[1]) : null;
+  get('shift').textContent = change === null ? '—' : change.toFixed(2) + ' mm';
+  get('energy').textContent = (100 * result.hits / result.rays).toFixed(1) + '%';
+}
+
+let worker = createSolverWorker();
+
+function onResult(result) {
+  active = false;
+  const settings = sent;
+  if (!pending || !model) {
+    model = result;
+    if (!baseline) storeReference(result, settings);
+    bench.update(result, settings);
+    renderShape(result, settings);
+    renderMetrics(result);
+    renderScreen();
+  } else if (result.shape && settings.plate === picker.value) {
+    renderShape(result, settings);
+  }
+  if (pending) {
+    requestAnimationFrame(run);
+  } else {
+    get('capture').disabled = false;
+    const clipped = result.misses / result.rays;
+    status.textContent = result.rays.toLocaleString('zh-CN') + ' 条光线' +
+      (clipped >= .01 ? ' · ' + (clipped * 100).toFixed(1) + '% 落在屏外' : '');
+  }
+}
+
+if (worker) {
+  worker.onmessage = ({ data }) => onResult(data);
+  worker.onerror = (event) => {
+    event.preventDefault();
+    worker.terminate();
+    worker = null;
+    active = false;
+    pending = true;
+    requestAnimationFrame(run);
+  };
+}
+
+function run() {
+  if (active || !pending) return;
+  sent = readSettings();
+  pending = false;
+  active = true;
+  const job = { settings: sent, rays, size, mapSize, shape: shapePlate !== sent.plate };
+  if (worker) {
+    worker.postMessage(job);
+    return;
+  }
+  const result = Optics.simulate(job.settings, job.rays, job.size);
+  const shape = job.shape ? Optics.sampleShape(job.settings.plate, job.mapSize, 18) : null;
+  onResult({ ...result, shape });
+}
+
+function queue() {
+  const settings = readSettings();
+  updateControls(settings);
+  if (activeView === 'gallery') {
+    gallery.refresh(settings);
+    return;
+  }
+  pending = true;
+  get('capture').disabled = true;
+  status.textContent = '正在计算光纹…';
+  requestAnimationFrame(run);
+}
+
+for (const key of keys) get(key).addEventListener('input', queue);
+picker.addEventListener('change', queue);
+get('go-gallery').addEventListener('click',() => setView('gallery'));
+get('go-single').addEventListener('click',() => setView('single'));
+function nudge(id, step, digits) {
+  const input = get(id);
+  input.value = Math.min(Number(input.max),Number(input.value)+step).toFixed(digits);
+  queue();
+}
+function zero() {
+  for (const key of signedKeys) get(key).value = 0;
+  queue();
+}
+for (const id of ['nudge','gallery-nudge']) get(id).addEventListener('click',() => nudge('dx',.2,2));
+for (const id of ['tilt','gallery-tilt']) get(id).addEventListener('click',() => nudge('ty',.5,1));
+for (const id of ['zero','gallery-zero']) get(id).addEventListener('click',zero);
+get('capture').addEventListener('click', () => {
+  if (!model || active || pending) return;
+  storeReference(model, readSettings());
+  renderMetrics(model);
+  renderScreen();
+});
+get('overlay').addEventListener('click', (event) => {
+  showingOverlay = !showingOverlay;
+  event.currentTarget.setAttribute('aria-pressed', String(showingOverlay));
+  renderScreen();
+});
+get('grid-toggle').addEventListener('click', (event) => {
+  const reticle = get('reticle');
+  reticle.hidden = !reticle.hidden;
+  event.currentTarget.setAttribute('aria-pressed', String(!reticle.hidden));
+});
+
+queue();
+</script>
+</body>
+</html>
