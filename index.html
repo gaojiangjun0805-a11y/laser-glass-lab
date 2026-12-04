@@ -197,7 +197,7 @@ details p { max-width:850px; margin:8px 0 0; }
     </div>
     <div id="gallery-grid" class="gallery-grid"></div>
     <div class="gallery-footer">
-      <p class="subtle">左图是统一背光下的虚拟玻璃正面，右图是该片投出的光纹。点击片号可放大。</p>
+      <p class="subtle">左侧浅色粗线为主裂纹，细线为分叉和碎块边界。右侧是同一片圆玻璃的投影。点击片号可放大。</p>
       <p class="subtle numeric" id="gallery-progress" role="status"></p>
     </div>
   </section>
@@ -264,8 +264,8 @@ details p { max-width:850px; margin:8px 0 0; }
       </div>
       <div id="single-pair" class="single-pair" hidden>
         <figure class="pair-image">
-          <canvas id="single-portrait" width="288" height="288" role="img" aria-label="同一片虚拟玻璃在统一背光下的正面"></canvas>
-          <figcaption class="pair-caption">玻璃正面 · 背光</figcaption>
+          <canvas id="single-portrait" width="288" height="288" role="img" aria-label="圆形碎裂玻璃正面，包含主裂纹与分叉"></canvas>
+          <figcaption class="pair-caption">圆片正面 · 裂纹</figcaption>
         </figure>
         <figure class="pair-image">
           <canvas id="single-projection" width="256" height="256" role="img" aria-label="同一片玻璃的接收屏光纹"></canvas>
@@ -327,9 +327,9 @@ details p { max-width:850px; margin:8px 0 0; }
   </div>
   <details>
     <summary>物理模型与适用范围</summary>
-    <p>001–100 对应 100 套可复现的虚拟断裂几何，001–003 沿用玻璃 A、B、C。模型在约 3 mm 厚的平玻璃中设一层空气裂隙，裂隙的一面为平面，另一面带有毫米级起伏。入射采用高斯光束，直径按 1/e² 定义，角发散半角设为 1 mrad。平玻璃对照移除空气裂隙。</p>
+    <p>001–100 对应 100 套可复现的虚拟裂纹网络。圆玻璃直径 30 mm、厚约 3 mm。每条裂纹用于构建玻璃内部空气层的局部起伏与斜面。入射采用高斯光束，直径按 1/e² 定义，角发散半角设为 1 mrad。平玻璃对照移除空气裂隙。</p>
     <p>程序逐条求光线与界面的交点，按斯涅尔定律求折射，按无偏振平均的菲涅耳系数分配反射和透射，并处理全反射。每条光线最多追踪 16 次界面。接收屏颜色用固定曝光显示落点照度。</p>
-    <p>玻璃正面和接收屏使用同一套裂隙几何。正面图沿相机视线反向追迹，通过玻璃取样统一的模拟背光，亮暗纹理呈现透射光在裂隙处的弯折。</p>
+    <p>玻璃正面和接收屏使用同一个裂纹网络。左图采用统一背光，并高亮模拟裂纹的中心线供辨认。右图会随裂纹形貌、照射落点和片盒姿态变化。</p>
     <p>这是几何光学模型。样片几何未由实物测量，模拟省略衍射、干涉激光散斑、材料吸收与微观散射。总览每片追迹 24,000 条光线，单套使用更高采样量。实物光纹和装夹公差仍需测量。<a href="https://www.pbr-book.org/4ed/Reflection_Models/Specular_Reflection_and_Transmission" target="_blank" rel="noopener">折射与菲涅耳计算参考</a></p>
   </details>
 </main>
@@ -346,32 +346,18 @@ const Optics = (() => {
   const MAX_EVENTS = 16;
   const SOURCE_Z = -55;
 
-  // Synthetic fracture geometries in millimetres. The gap's rear face is an
-  // analytic height field with rounded ridges and longer-wavelength undulations.
-  // Each ridge is [height, orientation, offset, width, curvature].
-  const profiles = {
-    A: {
-      ridges: [[.105, .24, -.4, .39, .15], [-.083, 1.24, .43, .34, -.24],
-        [.067, -.76, -.25, .29, .21], [.056, 2.14, .87, .30, .11]],
-      waves: [[.036, .6, 1.12, 1.2], [.022, 1.9, -.96, .65]],
-    },
-    B: {
-      ridges: [[-.106, 1.72, -.5, .38, .18], [.079, -.19, .13, .32, -.16],
-        [.085, .64, .59, .43, .17], [-.052, -1.13, .62, .26, .20]],
-      waves: [[.035, -.64, 1.34, .2], [.027, 1.71, .66, -.32]],
-    },
-    C: {
-      ridges: [[.115, -.94, .16, .42, .18], [.082, .86, .24, .36, -.18],
-        [-.092, .16, -.77, .34, .25], [.054, 1.78, -.30, .25, -.17]],
-      waves: [[.038, 1.31, .92, .52], [.022, -1.52, 2.03, 1.4]],
-    },
-  };
+  const fractureProfiles = new Map();
+  const sampledSurfaces = new Map();
 
-  const numbered = Object.fromEntries([[1, profiles.A], [2, profiles.B], [3, profiles.C]]);
+  function sampleNumber(plate) {
+    return ({ A:1, B:2, C:3 })[plate] || Number(plate);
+  }
 
-  function numberedProfile(number) {
+  function fracture(plate) {
+    const number = sampleNumber(plate);
     if (!Number.isInteger(number) || number < 1 || number > 100) return null;
-    if (numbered[number]) return numbered[number];
+    if (fractureProfiles.has(number)) return fractureProfiles.get(number);
+
     let seed = Math.imul(number, 0x6722b19d) | 0;
     function random() {
       seed ^= seed << 13;
@@ -379,52 +365,214 @@ const Optics = (() => {
       seed ^= seed << 5;
       return (seed >>> 0) / 4294967296;
     }
-    const azimuth = Math.PI * random();
-    const ridges = Array.from({ length: 4 }, (_, i) => [
-      (.035 + .05 * random()) * (random() < .5 ? -1 : 1),
-      azimuth + i * Math.PI / 4 + (random() - .5) * .55,
-      (random() - .5) * 2.75,
-      .23 + .36 * random(),
-      (random() - .5) * .52,
+    const spread = (a,b) => a + (b-a)*random();
+    const tau = 2*Math.PI;
+    const kind = (number-1)%5;
+    const azimuth = spread(0,tau);
+    const rootRadius = kind === 1 ? spread(4.5,6.6) : spread(.25,2.1);
+    const root = [rootRadius*Math.cos(azimuth),rootRadius*Math.sin(azimuth)];
+    const paths = [];
+    const main = [];
+    const pivot = azimuth + Math.PI;
+
+    function edgePoint(a,b) {
+      const vx = b[0]-a[0], vy = b[1]-a[1];
+      const norm = vx*vx+vy*vy;
+      const dot = a[0]*vx+a[1]*vy;
+      const rem = HALF_APERTURE**2-a[0]**2-a[1]**2;
+      const t = (-dot+Math.sqrt(Math.max(0,dot*dot+norm*rem)))/norm;
+      return [a[0]+t*vx,a[1]+t*vy];
+    }
+
+    function store(points, grade) {
+      if (points.length < 2) return null;
+      const widths = [[.26,.53],[.18,.37],[.13,.24]][grade];
+      const heights = [[.082,.16],[.040,.092],[.014,.047]][grade];
+      const branch = {
+        points,
+        grade,
+        width:spread(...widths),
+        height:spread(...heights)*(random() < .48 ? -1 : 1),
+      };
+      paths.push(branch);
+      return branch;
+    }
+
+    function walk(start,heading,reach,grade,turn=.3) {
+      let current = start;
+      let travelled = 0;
+      let angle = heading;
+      const points = [start];
+      while (travelled < reach-.14) {
+        const step = Math.min(spread(.66,1.42),reach-travelled);
+        angle += spread(-turn,turn) + .13*Math.sin(heading-angle);
+        let next = [current[0]+step*Math.cos(angle),current[1]+step*Math.sin(angle)];
+        if (Math.hypot(...next) >= HALF_APERTURE) {
+          next = edgePoint(current,next);
+          if (Math.hypot(next[0]-current[0],next[1]-current[1]) > .08) points.push(next);
+          break;
+        }
+        points.push(next);
+        current = next;
+        travelled += step;
+      }
+      return store(points,grade);
+    }
+
+    function launch(start,angles) {
+      for (const angle of angles) {
+        const branch = walk(start,angle,34,0,spread(.09,.27));
+        if (branch) main.push(branch);
+      }
+    }
+
+    function radiate(count,angle,opening) {
+      return Array.from({length:count},(_,i) =>
+        angle + (i/(count-1)-.5)*opening + spread(-.17,.17));
+    }
+
+    if (kind === 1) {
+      launch(root,radiate(6,pivot,2.65));
+      launch(root,[azimuth-1.1,azimuth+.89]);
+    } else if (kind === 2) {
+      const other = [root[0]+4.7*Math.cos(pivot+.26),root[1]+4.7*Math.sin(pivot+.26)];
+      store([root,[(root[0]+other[0])/2+.36,(root[1]+other[1])/2-.28],other],0);
+      launch(root,radiate(5,azimuth,3.8));
+      launch(other,radiate(4,pivot,3.55));
+    } else if (kind === 3) {
+      launch(root,[azimuth,azimuth+Math.PI,azimuth+.65,azimuth+2.35,azimuth+4.55]);
+    } else {
+      const count = (kind === 4 ? 9 : 6) + Math.floor(random()*2);
+      launch(root,Array.from({length:count},(_,i) => azimuth+i*tau/count+spread(-.22,.22)));
+    }
+
+    for (const trunk of main) {
+      const turns = trunk.points.length;
+      if (turns < 4) continue;
+      const forks = kind === 4 ? 3 : 2;
+      for (let j=0;j<forks;j++) {
+        const min = j === 0 ? .12 : j === 1 ? .43 : .67;
+        const i = Math.min(turns-2,Math.max(1,Math.round(spread(min,min+.19)*(turns-1))));
+        const [a,b] = trunk.points.slice(i,i+2);
+        const heading = Math.atan2(b[1]-a[1],b[0]-a[0]) + (j%2 ? -1 : 1)*spread(.4,1.34);
+        const branch = walk(a,heading,spread(4.2,10.3),1,spread(.15,.43));
+        if (!branch || branch.points.length < 4 || random() < .29) continue;
+        const k = Math.min(branch.points.length-2,Math.ceil(branch.points.length*spread(.25,.57)));
+        const tip = branch.points[k];
+        const after = branch.points[k+1];
+        const split = Math.atan2(after[1]-tip[1],after[0]-tip[0]) + spread(.47,1.1)*(random()<.5?-1:1);
+        walk(tip,split,spread(2.2,5.7),2,.41);
+      }
+    }
+
+    // Connect neighboring radial cracks at uneven distances to create closed shards.
+    const rings = kind === 4 ? 3 : kind === 3 ? 1 : 2;
+    for (let r=0;r<rings;r++) {
+      for (let i=0;i<main.length;i++) {
+        if (random() < (kind === 4 ? .12 : .34)) continue;
+        const a = main[i].points, b = main[(i+1)%main.length].points;
+        const t = (.28+r*.22) + spread(-.1,.13);
+        const pointAt = (points,p) => points[Math.min(points.length-1,Math.max(1,Math.round((points.length-1)*p)))];
+        const at = pointAt(a,t);
+        const bt = pointAt(b,t+spread(-.14,.16));
+        const separation = Math.hypot(bt[0]-at[0],bt[1]-at[1]);
+        if (separation < .7 || separation > 11) continue;
+        const mid = [(at[0]+bt[0])/2+spread(-.65,.65),(at[1]+bt[1])/2+spread(-.65,.65)];
+        store([at,mid,bt],2);
+      }
+    }
+
+    // These smooth departures from planarity describe the faces between fissures.
+    const waves = Array.from({length:3},() => [
+      spread(.012,.032),spread(-2.05,2.05),spread(-2.05,2.05),spread(0,tau),
     ]);
-    const waves = Array.from({ length: 2 }, () => [
-      .012 + .014 * random(), (random() - .5) * 4.4,
-      (random() - .5) * 4.4, Math.PI * 2 * random(),
-    ]);
-    const profile = { ridges, waves };
-    numbered[number] = profile;
+    const profile = { paths, waves };
+    fractureProfiles.set(number,profile);
     return profile;
   }
 
   function shape(plate) {
-    const profile = profiles[plate] || numberedProfile(Number(plate));
+    const profile = fracture(plate);
     if (!profile) return null;
-    const ridges = profile.ridges.map(([height, angle, offset, width, curvature]) =>
-      [height, Math.cos(angle), Math.sin(angle), offset, 1 / (width * width), curvature]);
-    return (x, y) => {
-      let z = .3;
-      let zx = 0;
-      let zy = 0;
-      for (const [height, nx, ny, offset, invW2, curve] of ridges) {
-        const along = -ny * x + nx * y;
-        const bend = Math.tanh(along / 1.6);
-        const across = nx * x + ny * y - offset - curve * along * bend;
-        const bendSlope = curve * (bend + (along / 1.6) * (1 - bend * bend));
-        const raised = height * Math.exp(-.5 * across * across * invW2);
-        const slope = -across * invW2 * raised;
-        z += raised;
-        zx += slope * (nx + bendSlope * ny);
-        zy += slope * (ny - bendSlope * nx);
+    const number = sampleNumber(plate);
+    if (sampledSurfaces.has(number)) return sampledSurfaces.get(number);
+
+    const span = 31.6;
+    const size = 317;
+    const h = span/(size-1);
+    const offset = span/2;
+    const values = new Float32Array(size*size);
+    const stamps = new Uint16Array(values.length);
+    const distances = new Float32Array(values.length);
+    const coordinate = i => i*h-offset;
+    const lower = v => Math.max(0,Math.floor((v+offset)/h));
+    const upper = v => Math.min(size-1,Math.ceil((v+offset)/h));
+
+    profile.paths.forEach(({points,width,height},pathIndex) => {
+      const stamp = pathIndex+1;
+      const touched = [];
+      const support = width*3.5;
+      for (let i=1;i<points.length;i++) {
+        const [ax,ay] = points[i-1], [bx,by] = points[i];
+        const vx = bx-ax, vy = by-ay;
+        const inverseLength = 1/(vx*vx+vy*vy);
+        const minX = lower(Math.min(ax,bx)-support), maxX = upper(Math.max(ax,bx)+support);
+        const minY = lower(Math.min(ay,by)-support), maxY = upper(Math.max(ay,by)+support);
+        for (let y=minY;y<=maxY;y++) {
+          const dy = coordinate(y)-ay;
+          for (let x=minX;x<=maxX;x++) {
+            const dx = coordinate(x)-ax;
+            const u = Math.max(0,Math.min(1,(dx*vx+dy*vy)*inverseLength));
+            const dist2 = (dx-u*vx)**2+(dy-u*vy)**2;
+            if (dist2 >= support*support) continue;
+            const k = y*size+x;
+            if (stamps[k] !== stamp) {
+              stamps[k] = stamp;
+              distances[k] = dist2;
+              touched.push(k);
+            } else if (dist2 < distances[k]) {
+              distances[k] = dist2;
+            }
+          }
+        }
       }
-      for (const [height, kx, ky, phase] of profile.waves) {
-        const angle = kx * x + ky * y + phase;
-        const slope = -height * Math.sin(angle);
-        z += height * Math.cos(angle);
-        zx += slope * kx;
-        zy += slope * ky;
+      for (const k of touched) values[k] += height*Math.exp(-distances[k]/(2*width*width));
+    });
+
+    // Keep the air gap open at the intersection of several modeled fractures.
+    for (let y=0;y<size;y++) {
+      for (let x=0;x<size;x++) {
+        const i = y*size+x;
+        let relief = values[i];
+        for (const [amplitude,kx,ky,phase] of profile.waves) {
+          relief += amplitude*Math.cos(coordinate(x)*kx+coordinate(y)*ky+phase);
+        }
+        values[i] = .30+.36*Math.tanh(relief/.36);
       }
-      return [z, zx, zy];
-    };
+    }
+    const dx = new Float32Array(values.length);
+    const dy = new Float32Array(values.length);
+    for (let y=1;y<size-1;y++) {
+      for (let x=1;x<size-1;x++) {
+        const i = y*size+x;
+        dx[i] = (values[i+1]-values[i-1])/(2*h);
+        dy[i] = (values[i+size]-values[i-size])/(2*h);
+      }
+    }
+
+    function sample(x,y) {
+      const u = Math.max(1,Math.min(size-2.001,(x+offset)/h));
+      const v = Math.max(1,Math.min(size-2.001,(y+offset)/h));
+      const ix = Math.floor(u), iy = Math.floor(v);
+      const a = u-ix, b = v-iy, i = iy*size+ix;
+      const w00 = (1-a)*(1-b), w10 = a*(1-b), w01 = (1-a)*b, w11 = a*b;
+      const bilinear = g => g[i]*w00+g[i+1]*w10+g[i+size]*w01+g[i+size+1]*w11;
+      return [bilinear(values),bilinear(dx),bilinear(dy)];
+    }
+
+    sampledSurfaces.set(number,sample);
+    if (sampledSurfaces.size > 12) sampledSurfaces.delete(sampledSurfaces.keys().next().value);
+    return sample;
   }
 
   const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -464,9 +612,11 @@ const Optics = (() => {
   }
 
   function apertureExit(p, d) {
-    const edge = (value, velocity) => Math.abs(velocity) < EPSILON ? Infinity :
-      ((velocity > 0 ? HALF_APERTURE : -HALF_APERTURE) - value) / velocity;
-    return Math.min(edge(p[0], d[0]), edge(p[1], d[1]));
+    const lateral = d[0]*d[0]+d[1]*d[1];
+    if (lateral < EPSILON*EPSILON) return Infinity;
+    const toward = p[0]*d[0]+p[1]*d[1];
+    const margin = HALF_APERTURE*HALF_APERTURE-p[0]*p[0]-p[1]*p[1];
+    return (-toward+Math.sqrt(Math.max(0,toward*toward+lateral*margin)))/lateral;
   }
 
   function curvedHit(surface, p, d, sideExit) {
@@ -550,7 +700,7 @@ const Optics = (() => {
       const ahead = interfaceHit(boundaries[region], p, d, limit);
       const goesAhead = ahead && (!behind || ahead.t < behind.t);
       const hit = goesAhead ? ahead : behind;
-      if (!hit || Math.max(Math.abs(hit.point[0]), Math.abs(hit.point[1])) >= HALF_APERTURE) {
+      if (!hit || hit.point[0]*hit.point[0]+hit.point[1]*hit.point[1] >= HALF_APERTURE*HALF_APERTURE) {
         return { status: 'blocked' };
       }
 
@@ -690,30 +840,29 @@ const Optics = (() => {
     const weight = { value: 1 };
     const backing = (x, y) => {
       const strip = Math.exp(-(((x * .77 - y * .63 + 5) / 8) ** 2));
-      const lines = (.5 + .5 * Math.cos((x * .82 + y * .57) * 1.88)) ** 10;
       const fill = Math.exp(-(((x + y * .72 - 7) / 6) ** 2));
-      return .19 + .27 * strip + .10 * lines + .10 * fill;
+      return .12 + .21 * strip + .13 * fill;
     };
     const angularStrip = ([x,y]) => {
       const side = Math.exp(-(((x - .12) / .065) ** 2 + ((y + .035) / .16) ** 2));
       const top = Math.exp(-(((y - .14) / .048) ** 2 + ((x + .06) / .15) ** 2));
-      return .19 * side + .24 * top;
+      return .17 * side + .19 * top;
     };
     for (let row = 0; row < size; row++) {
       const y = (.5 - (row + .5) / size) * viewSpan;
       for (let col = 0; col < size; col++) {
         const x = ((col + .5) / size - .5) * viewSpan;
-        const edge = Math.max(Math.abs(x),Math.abs(y));
+        const edge = Math.hypot(x,y);
         const light = backing(x,y);
         const offset = (row * size + col) * 4;
-        let luminance = .15 + .22 * light;
+        let luminance = .047 + .08 * light;
         let tint = 0;
         if (edge < HALF_APERTURE) {
           weight.value = 1;
           const ray = trace(optics,[x,y,SOURCE_Z],straight,transmit,null,weight);
           const through = ray.status === 'hits' ? (backing(ray.x,ray.y)+angularStrip(ray.direction)) * weight.value : .024;
-          const rim = Math.exp(-(HALF_APERTURE-edge)*3.2) * (x-y < 0 ? .27 : .12);
-          luminance = .18 + .89 * through + rim;
+          const rim = Math.exp(-(HALF_APERTURE-edge)*4.3) * (x-y < 0 ? .54 : .29);
+          luminance = .105 + .65 * through + rim;
           tint = .05 + .14 * through;
         }
         pixels[offset] = 221*luminance;
@@ -744,7 +893,8 @@ const Optics = (() => {
     return trace(system, [settings.dx, settings.dy, SOURCE_Z], [0, 0, 1], () => .9999);
   }
 
-  return { simulate, interact, sampleShape, glassPortrait, centralRay, overlap };
+  const fracturePaths = plate => fracture(plate)?.paths || [];
+  return { simulate, interact, sampleShape, glassPortrait, fracturePaths, centralRay, overlap };
 })();
 
 globalThis.Optics = Optics;
@@ -821,7 +971,7 @@ function createBench(view, screen) {
     const fragment = [
       'precision mediump float; varying vec4 rgba; varying vec2 uv; varying float worldZ;',
       'uniform sampler2D picture; uniform bool textured; uniform float nearCut;',
-      'void main(){ if(worldZ<nearCut) discard; gl_FragColor=textured?texture2D(picture,uv)*rgba:rgba; }',
+      'void main(){ if(worldZ<nearCut) discard; vec4 shaded=textured?texture2D(picture,uv)*rgba:rgba; if(shaded.a<0.01) discard; gl_FragColor=shaded; }',
     ].join('\n');
 
     function compile(type, source) {
@@ -1043,10 +1193,13 @@ function createBench(view, screen) {
     const values = Optics.sampleShape(plate,n,30);
     const image = apertureCtx.createImageData(n,n);
     for (let i = 0; i < values.length; i++) {
+      const x = (i%n+.5)/n-.5, y = (Math.floor(i/n)+.5)/n-.5;
+      if (x*x+y*y>.25) continue;
       const t = Math.max(0,Math.min(1,(values[i]-.08)/.48));
       image.data.set([16+42*t,31+68*t,45+72*t,255],i*4);
     }
     apertureCtx.putImageData(image,0,0);
+    drawCrackNetwork(aperture,plate,30);
     material = plate;
     sampleDirty = true;
   }
@@ -1180,8 +1333,40 @@ function drawLight(context, result, reference = null) {
   context.putImageData(image,0,0);
 }
 
-function drawPortrait(canvas, pixels) {
+function drawCrackNetwork(canvas, plate, viewSpan) {
+  const paths = Optics.fracturePaths(plate);
+  if (!paths.length) return;
+  const ctx = canvas.getContext('2d');
+  const size = canvas.width;
+  const pxPerMillimetre = size/viewSpan;
+  const unit = Math.max(.48,size/165);
+  ctx.save();
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.arc(size/2,size/2,15*pxPerMillimetre-.32,0,2*Math.PI);
+  ctx.clip();
+  for (const grade of [2,1,0]) {
+    ctx.beginPath();
+    for (const branch of paths) {
+      if (branch.grade !== grade) continue;
+      const [[x,y],...rest] = branch.points;
+      ctx.moveTo(size/2+x*pxPerMillimetre,size/2-y*pxPerMillimetre);
+      for (const [u,v] of rest) ctx.lineTo(size/2+u*pxPerMillimetre,size/2-v*pxPerMillimetre);
+    }
+    ctx.strokeStyle = ['#07141bcc','#08171d99','#07192073'][grade];
+    ctx.lineWidth = [2.95,2.05,1.47][grade]*unit;
+    ctx.stroke();
+    ctx.strokeStyle = ['#e3f9f9','#c2e1e4e8','#94bcc6c9'][grade];
+    ctx.lineWidth = [1.62,1.13,.78][grade]*unit;
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawPortrait(canvas, pixels, plate) {
   canvas.getContext('2d').putImageData(new ImageData(pixels,canvas.width,canvas.height),0,0);
+  drawCrackNetwork(canvas,plate,36);
 }
 
 function createSolverWorker() {
@@ -1247,7 +1432,7 @@ function createGallery(onSelect) {
     const card = cards.get(id);
     if (!card || card.key !== expected) return;
     if (view === 'pair') {
-      drawPortrait(card.portrait,record.portrait);
+      drawPortrait(card.portrait,record.portrait,record.settings.plate);
       card.projection.getContext('2d').drawImage(record.image,0,0);
     } else {
       present(card.canvas,record);
@@ -1360,7 +1545,7 @@ function createGallery(onSelect) {
       pair.append(panel);
       return image;
     }
-    const portrait = labelledImage('玻璃正面 · 背光',portraitSize);
+    const portrait = labelledImage('圆片正面 · 裂纹',portraitSize);
     const projection = labelledImage('接收屏光纹',previewSize);
     card.append(top,preview,pair);
     card.addEventListener('click',() => onSelect(id,view));
@@ -1598,7 +1783,7 @@ function onResult(result) {
     if (!baseline) storeReference(result, settings);
     if (result.portrait) {
       portraitKey = settings.plate+'/'+settings.index;
-      drawPortrait(singlePortrait,result.portrait);
+      drawPortrait(singlePortrait,result.portrait,settings.plate);
     }
     bench.update(result, settings);
     renderShape(result, settings);
